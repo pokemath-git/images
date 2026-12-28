@@ -194,6 +194,13 @@
     }
     .anim-pop { animation: popIn 0.35s ease; }
 
+    @keyframes popInCentered {
+      0% { transform: translateX(-50%) scale(0.6); opacity: 0; }
+      70% { transform: translateX(-50%) scale(1.06); opacity: 1; }
+      100% { transform: translateX(-50%) scale(1); opacity: 1; }
+    }
+    .anim-pop-centered { animation: popInCentered 0.35s ease forwards; }
+
     @keyframes pokemonFlee {
       0%   { transform: translateX(0); opacity: 1; }
       10%  { transform: translateX(-8px); opacity: 1; }
@@ -504,6 +511,11 @@
     <!-- UPPER ARENA: BATTLEFIELD -->
     <section id="battle-arena" class="stage-grass relative w-full h-[290px] sm:h-[360px] rounded-2xl border-4 border-[#2b3440] shadow-xl overflow-hidden select-none">
 
+      <!-- Reward Drop Pill (Top-Center of Battle Arena, wraps text, fades after 5s) -->
+      <div id="reward-drop-badge" class="hidden opacity-0 transition-opacity duration-500 pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-30 w-max max-w-[92%] sm:max-w-[85%] bg-sky-600/95 border-2 border-[#2b3440] text-white px-3.5 py-1.5 rounded-2xl text-[11px] sm:text-xs font-extrabold shadow-lg text-center whitespace-normal break-words leading-snug">
+        🎁 Found ...
+      </div>
+
       <!-- Streak Pill (safely positioned below enemy status box) -->
       <div id="streak-badge" class="hidden opacity-0 transition-opacity duration-700 pointer-events-none absolute top-[78px] sm:top-[88px] left-2.5 sm:left-6 z-20 bg-amber-400 border-2 border-[#2b3440] text-[#2b1f00] px-2.5 sm:px-3 py-1 rounded-full font-pixel text-[9px] sm:text-[10px] shadow">
         🔥 <span id="streak-count">0</span>x STREAK
@@ -529,7 +541,7 @@
       <!-- Wild Opponent Platform & Sprite -->
       <div class="turf-platform absolute top-[84px] sm:top-[114px] right-4 sm:right-10 w-40 h-14 sm:w-52 sm:h-16"></div>
       <!-- Wild Opponent Matchup Badge -->
-      <div id="enemy-matchup-tag" class="hidden absolute top-[120px] sm:top-[158px] right-4 sm:right-10 w-40 sm:w-52 flex justify-center z-20 pointer-events-none"></div>
+      <div id="enemy-matchup-tag" class="hidden absolute top-[122px] sm:top-[160px] right-4 sm:right-10 w-40 sm:w-52 flex justify-center z-20 pointer-events-none"></div>
       <div class="absolute -top-[8px] right-4 sm:right-12 flex items-end justify-center gap-1 z-10">
         <img id="gym-leader-sprite" src="" alt="Trainer" class="hidden pixelated w-[100px] h-[100px] sm:w-[120px] sm:h-[120px] object-contain drop-shadow-md -mr-2" onerror="this.classList.add('hidden')" />
         <div class="relative w-[140px] h-[140px] sm:w-[180px] sm:h-[180px] flex items-end justify-center">
@@ -558,7 +570,7 @@
       <!-- Player Partner Platform & Sprite -->
       <div class="turf-platform absolute bottom-[42px] sm:bottom-8 left-3 sm:left-8 w-44 h-14 sm:w-60 sm:h-16"></div>
       <!-- Player Partner Matchup Badge -->
-      <div id="player-matchup-tag" class="hidden absolute bottom-[58px] sm:bottom-[28px] left-3 sm:left-8 w-44 sm:w-60 flex justify-center z-20 pointer-events-none"></div>
+      <div id="player-matchup-tag" class="hidden absolute bottom-[32px] sm:bottom-[26px] left-3 sm:left-8 w-44 sm:w-60 flex justify-center z-20 pointer-events-none"></div>
       <div class="absolute bottom-9 left-3 sm:left-10 w-[160px] h-[160px] sm:w-[200px] sm:h-[200px] flex items-end justify-center z-10">
         <img id="player-sprite" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/back/4.png" alt="Partner Pokémon" class="pixelated w-full h-full object-contain anim-float drop-shadow-md" />
         <!-- Shiny Twirling Sparkle Burst Layer (Partner) -->
@@ -1265,8 +1277,8 @@
             </div>
             <div id="show-answer-mode-group" class="grid grid-cols-3 gap-2">
               <button type="button" data-show-mode="after1" class="show-ans-opt-btn rounded-xl border-2 px-2 py-2.5 text-center transition cursor-pointer flex flex-col items-center justify-center">
-                <span class="text-xs sm:text-sm font-extrabold text-white leading-tight">🎯 After 1st Try</span>
-                <span class="text-[11px] font-medium text-slate-300 mt-0.5">Try once first</span>
+                <span class="text-xs sm:text-sm font-extrabold text-white leading-tight">🎯 After 2nd Try</span>
+                <span class="text-[11px] font-medium text-slate-300 mt-0.5">Try twice first</span>
               </button>
               <button type="button" data-show-mode="always" class="show-ans-opt-btn rounded-xl border-2 px-2 py-2.5 text-center transition cursor-pointer flex flex-col items-center justify-center">
                 <span class="text-xs sm:text-sm font-extrabold text-white leading-tight">💡 Always</span>
@@ -1556,31 +1568,31 @@
         key: 'poke_ball',
         name: 'Poké Ball',
         multiplier: 1.0,
-        displayRate: '1× (1.0)',
+        displayRate: '1x',
         unlockLevel: 1,
         color: 'text-rose-700',
         img: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/poke-ball.png',
-        ruleText: '1× catch rate. Standard wild encounters. Start with 20; drops 1–3 every 5 Pokémon defeated.'
+        ruleText: 'A device for catching wild Pokémon. 1x catch rate.'
       },
       great_ball: {
         key: 'great_ball',
         name: 'Great Ball',
         multiplier: 1.498,
-        displayRate: '1.5× (~1.498)',
+        displayRate: '1.5x',
         unlockLevel: 12,
         color: 'text-sky-700',
         img: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/great-ball.png',
-        ruleText: '1.5× catch rate. Unlocks at Trainer Lv.12; drops 1–2 every 10 Pokémon defeated.'
+        ruleText: 'A better ball that makes catching Pokémon easier! 1.5x catch rate.'
       },
       ultra_ball: {
         key: 'ultra_ball',
         name: 'Ultra Ball',
         multiplier: 1.995,
-        displayRate: '2× (~1.995)',
+        displayRate: '2x',
         unlockLevel: 20,
         color: 'text-amber-700',
         img: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/ultra-ball.png',
-        ruleText: '2× catch rate. Unlocks at Trainer Lv.20; drops 1–2 every 20 Pokémon defeated.'
+        ruleText: 'A super strong ball that catches tough Pokémon! 2x catch rate.'
       },
       master_ball: {
         key: 'master_ball',
@@ -1598,7 +1610,8 @@
       const def = POKEBALL_DEFS[ballKey];
       if (!def) return false;
       const tLv = profile.trainerLevel || 1;
-      return tLv >= (def.unlockLevel || 1);
+      const owned = (profile.pokeballs && profile.pokeballs[ballKey]) || 0;
+      return tLv >= (def.unlockLevel || 1) || owned > 0;
     }
 
     function evaluatePokeball(ballKey, enemy, profile) {
@@ -1611,8 +1624,8 @@
       const baseChance = 0.90 - hpRatio * 0.25;
       const chancePct = Math.min(100, Math.round(baseChance * mult * 100));
       const statusNote = def.key === 'poke_ball'
-        ? 'Baseline 1× rate'
-        : `${def.displayRate} boost active`;
+        ? '1x catch rate'
+        : `${def.displayRate} catch rate`;
       return { def, mult, chancePct, bonusActive: mult > 1, statusNote };
     }
 
@@ -1933,22 +1946,22 @@
     }
 
     const BADGE_ARTWORK_URLS = {
-      brock:    'https://archives.bulbagarden.net/media/upload/d/dd/Boulder_Badge.png',
-      misty:    'https://archives.bulbagarden.net/media/upload/9/9c/Cascade_Badge.png',
-      surge:    'https://archives.bulbagarden.net/media/upload/a/a6/Thunder_Badge.png',
-      erika:    'https://archives.bulbagarden.net/media/upload/b/b5/Rainbow_Badge.png',
-      koga:     'https://archives.bulbagarden.net/media/upload/7/7d/Soul_Badge.png',
-      sabrina:  'https://archives.bulbagarden.net/media/upload/6/6b/Marsh_Badge.png',
-      blaine:   'https://archives.bulbagarden.net/media/upload/1/12/Volcano_Badge.png',
-      giovanni: 'https://archives.bulbagarden.net/media/upload/7/78/Earth_Badge.png',
-      falkner:  'https://archives.bulbagarden.net/media/upload/4/4a/Zephyr_Badge.png',
-      bugsy:    'https://archives.bulbagarden.net/media/upload/0/08/Hive_Badge.png',
-      whitney:  'https://archives.bulbagarden.net/media/upload/a/a7/Plain_Badge.png',
-      morty:    'https://archives.bulbagarden.net/media/upload/4/48/Fog_Badge.png',
-      chuck:    'https://archives.bulbagarden.net/media/upload/b/b9/Storm_Badge.png',
-      jasmine:  'https://archives.bulbagarden.net/media/upload/7/75/Mineral_Badge.png',
-      pryce:    'https://archives.bulbagarden.net/media/upload/e/e6/Glacier_Badge.png',
-      clair:    'https://archives.bulbagarden.net/media/upload/5/58/Rising_Badge.png'
+      brock:    'https://pokemath-git.github.io/images/Boulder_Badge.webp',
+      misty:    'https://pokemath-git.github.io/images/Cascade_Badge.webp',
+      surge:    'https://pokemath-git.github.io/images/Thunder_Badge.webp',
+      erika:    'https://pokemath-git.github.io/images/Rainbow_Badge.webp',
+      koga:     'https://pokemath-git.github.io/images/Soul_Badge.webp',
+      sabrina:  'https://pokemath-git.github.io/images/Marsh_Badge.webp',
+      blaine:   'https://pokemath-git.github.io/images/Volcano_Badge.webp',
+      giovanni: 'https://pokemath-git.github.io/images/Earth_Badge.webp',
+      falkner:  'https://pokemath-git.github.io/images/Zephyr_Badge.webp',
+      bugsy:    'https://pokemath-git.github.io/images/Hive_Badge.webp',
+      whitney:  'https://pokemath-git.github.io/images/Plain_badge.webp',
+      morty:    'https://pokemath-git.github.io/images/Fog_Badge.webp',
+      chuck:    'https://pokemath-git.github.io/images/Storm_Badge.webp',
+      jasmine:  'https://pokemath-git.github.io/images/Mineral_Badge.webp',
+      pryce:    'https://pokemath-git.github.io/images/Glacier_Badge.webp',
+      clair:    'https://pokemath-git.github.io/images/Rising_Badge.webp'
     };
 
     function getBadgeArtworkHtml(badgeId, sizeClass = 'w-11 h-11', extraClass = '') {
@@ -2897,7 +2910,7 @@
       if (typeof profile.rareCandies !== 'number') profile.rareCandies = 0;
 
       if (!profile.pokeballs || typeof profile.pokeballs.poke_ball !== 'number') {
-        profile.pokeballs = { poke_ball: 20, great_ball: 0, ultra_ball: 0 };
+        profile.pokeballs = { poke_ball: 5, great_ball: 0, ultra_ball: 0 };
       } else {
         profile.pokeballs = {
           poke_ball: Math.max(0, profile.pokeballs.poke_ball),
@@ -2933,7 +2946,7 @@
         items: { potion: 1, super_potion: 0, hyper_potion: 0, max_potion: 0 },
         revives: 1,
         rareCandies: 0,
-        pokeballs: { poke_ball: 20, great_ball: 0, ultra_ball: 0 },
+        pokeballs: { poke_ball: 5, great_ball: 0, ultra_ball: 0 },
         selectedBall: 'poke_ball',
         badges: [],
         eliteFourDefeated: [],
@@ -2979,6 +2992,8 @@
       lastShownStreak: 0,
       streakFadeTimer: null,
       streakHideTimer: null,
+      rewardFadeTimer: null,
+      rewardHideTimer: null,
       busy: false,
       numpadValue: '',
       pendingNicknameUid: null,
@@ -3198,7 +3213,7 @@
         document.getElementById('header-stage-badge').textContent = stage.name;
       }
       document.getElementById('pokedex-count').textContent = p.caught.length;
-      const totalHealing = Object.values(p.items || {}).reduce((s, n) => s + n, 0);
+      const totalHealing = Object.values(p.items || {}).reduce((s, n) => s + n, 0) + (p.revives || 0);
       const totalBalls = Object.values(p.pokeballs || {}).reduce((s, n) => s + n, 0);
       document.getElementById('items-count').textContent = totalHealing + totalBalls;
 
@@ -3319,7 +3334,7 @@
         document.getElementById('catch-selected-ball-rate').textContent = `${evalInfo.chancePct}% Catch (${evalInfo.def.displayRate})`;
         document.getElementById('catch-selected-ball-desc').textContent = outOfBalls
           ? 'No Poké Balls left! Tap Skip or answer more math questions to earn Poké Balls.'
-          : `${evalInfo.statusNote} — ${evalInfo.def.ruleText}`;
+          : evalInfo.def.ruleText;
 
         const throwBtn = document.getElementById('btn-throw-ball');
         throwBtn.disabled = outOfBalls;
@@ -3557,7 +3572,7 @@
       if (!q) return;
       revealVal.textContent = q.answer;
       const showMode = (p && p.settings && p.settings.showAnswerMode) ? p.settings.showAnswerMode : 'after1';
-      const canShowAnswer = showMode === 'always' || (showMode === 'after1' && state.mistakeCount >= 1);
+      const canShowAnswer = showMode === 'always' || (showMode === 'after1' && state.mistakeCount >= 2);
 
       if (canShowAnswer) {
         showAnsBtn.classList.remove('hidden');
@@ -4134,6 +4149,28 @@
       );
     }
 
+    function showRewardDropBanner(itemsText) {
+      const badge = document.getElementById('reward-drop-badge');
+      if (!badge) return;
+      clearTimeout(state.rewardFadeTimer);
+      clearTimeout(state.rewardHideTimer);
+
+      badge.textContent = `🎁 Found ${itemsText}`;
+      badge.classList.remove('hidden', 'anim-pop', 'anim-pop-centered');
+      badge.classList.add('opacity-0');
+      void badge.offsetWidth;
+      badge.classList.remove('opacity-0');
+      badge.classList.add('opacity-100', 'anim-pop-centered');
+
+      state.rewardFadeTimer = setTimeout(() => {
+        badge.classList.remove('opacity-100', 'anim-pop-centered');
+        badge.classList.add('opacity-0');
+        state.rewardHideTimer = setTimeout(() => {
+          badge.classList.add('hidden');
+        }, 520);
+      }, 5000);
+    }
+
     function submitAnswer(chosenVal, chosenMoveName = null) {
       if (state.busy || !state.currentQ) return;
       const p = getActiveProfile();
@@ -4214,16 +4251,50 @@
           gainExp(isStreak ? 30 : 20);
 
           const dropNotes = [];
+          const totalCorrect = p.stats.totalCorrect || 0;
+          const totalBallsOwned = (p.pokeballs?.poke_ball || 0) + (p.pokeballs?.great_ball || 0) + (p.pokeballs?.ultra_ball || 0);
 
-          // Streak rewards (every 5 correct in a row)
+          // Safety Net (Zero-Ball Trigger): Professor's Care Package of 3 Poké Balls
+          if (totalBallsOwned === 0) {
+            p.pokeballs.poke_ball = (p.pokeballs.poke_ball || 0) + 3;
+            if (!p.selectedBall) p.selectedBall = 'poke_ball';
+            dropNotes.push("Professor's Care Package (+3 Poké Balls)");
+          } else {
+            // Steady Drip (Every 2 Correct Answers): Drop 1 Poké Ball
+            if (totalCorrect > 0 && totalCorrect % 2 === 0) {
+              p.pokeballs.poke_ball = (p.pokeballs.poke_ball || 0) + 1;
+              dropNotes.push('+1 Poké Ball');
+            }
+            // Milestone Burst (Every 10 Correct Answers):
+            // Lv. 1-12: +3 Poké Balls | Lv. 13-20: +2 Poké Balls, +1 Great Ball | Lv. 21+: +1 Poké Ball, +1 Great Ball, +1 Ultra Ball
+            if (totalCorrect > 0 && totalCorrect % 10 === 0) {
+              const tLv = p.trainerLevel || 1;
+              if (tLv <= 12) {
+                p.pokeballs.poke_ball = (p.pokeballs.poke_ball || 0) + 3;
+                dropNotes.push('Milestone Burst (+3 Poké Balls)');
+              } else if (tLv <= 20) {
+                p.pokeballs.poke_ball = (p.pokeballs.poke_ball || 0) + 2;
+                p.pokeballs.great_ball = (p.pokeballs.great_ball || 0) + 1;
+                dropNotes.push('Milestone Burst (+2 Poké Balls, +1 Great Ball)');
+              } else {
+                p.pokeballs.poke_ball = (p.pokeballs.poke_ball || 0) + 1;
+                p.pokeballs.great_ball = (p.pokeballs.great_ball || 0) + 1;
+                p.pokeballs.ultra_ball = (p.pokeballs.ultra_ball || 0) + 1;
+                dropNotes.push('Milestone Burst (+1 Poké Ball, +1 Great Ball, +1 Ultra Ball)');
+              }
+            }
+          }
+
+          // Streak rewards (every 5 correct in a row): +1 Great Ball & +1 Healing Item
           if (!state.mistakeOnCurrent && p.streak > 0 && p.streak % 5 === 0) {
+            p.pokeballs.great_ball = (p.pokeballs.great_ball || 0) + 1;
             const itemDrop = rollDroppedItem();
             p.items[itemDrop.key] = (p.items[itemDrop.key] || 0) + 1;
-            dropNotes.push(`+1 ${itemDrop.name}`);
+            dropNotes.push(`+1 Great Ball, +1 ${itemDrop.name}`);
           }
 
           if (dropNotes.length > 0) {
-            setNarration(`🎁 Reward Drop: ${dropNotes.join(', ')}!`, 'blue');
+            showRewardDropBanner(dropNotes.join(' • '));
           }
 
           saveData();
@@ -4239,9 +4310,10 @@
               setNarration(`Lv.80 Mewtwo is weakened! Throw your MASTER BALL to catch it!`, 'amber');
               renderAll();
             } else if (state.enemy.isLegendaryBird) {
+              p.pokeballs.ultra_ball = (p.pokeballs.ultra_ball || 0) + 1;
               const trainerExpRes = awardTrainerExp(p, state.enemy.id, state.enemy.level, false);
               saveData();
-              setNarration(`⚡ Legendary ${state.enemy.name} is weakened (+${trainerExpRes.gained} Trainer EXP)! Throw a Poké Ball or Skip!`, 'amber');
+              setNarration(`⚡ Legendary ${state.enemy.name} is weakened (+${trainerExpRes.gained} Trainer EXP, +1 Ultra Ball)! Throw a Poké Ball or Skip!`, 'amber');
               renderAll();
             } else {
               const trainerExpRes = awardTrainerExp(p, state.enemy.id, state.enemy.level, false);
@@ -4652,24 +4724,28 @@
             p.championsDefeated.push(leader.id);
           }
 
+          p.revives = (p.revives || 0) + 4;
+          p.pokeballs.ultra_ball = (p.pokeballs.ultra_ball || 0) + 1;
+          showRewardDropBanner('+4 Revives • +1 Ultra Ball');
+
           if (leader.region === 'Kanto') {
             if (!Array.isArray(p.rewards)) p.rewards = [];
             if (!p.rewards.includes('kanto_ribbon')) {
               p.rewards.push('kanto_ribbon');
             }
             saveData();
-            setNarration(`🏆 You defeated ${leader.name} and earned the Kanto Ribbon!`, 'emerald');
+            setNarration(`🏆 You defeated ${leader.name}, earned the Kanto Ribbon, +4 Revives, and +1 Ultra Ball!`, 'emerald');
             document.getElementById('region-clear-title').textContent = 'KANTO CHAMPION DEFEATED!';
             document.getElementById('region-clear-text').textContent =
-              'You earned the Kanto Ribbon! The guard blocking Cerulean Cave steps aside. Do you venture forward?';
+              'You earned the Kanto Ribbon, +4 Revives, and +1 Ultra Ball! The guard blocking Cerulean Cave steps aside. Do you venture forward?';
             document.getElementById('region-clear-kanto-choices').classList.remove('hidden');
             document.getElementById('btn-region-clear-ok').classList.add('hidden');
           } else {
             saveData();
-            setNarration(`🏆 You defeated ${leader.name} and became the Pokémon League Champion!`, 'emerald');
+            setNarration(`🏆 You defeated ${leader.name}, became Champion, and earned +4 Revives and +1 Ultra Ball!`, 'emerald');
             document.getElementById('region-clear-title').textContent = `${leader.region.toUpperCase()} CHAMPION DEFEATED!`;
             document.getElementById('region-clear-text').textContent =
-              `Congratulations, Champion ${p.name}! You conquered the ${leader.region} Pokémon League!`;
+              `Congratulations, Champion ${p.name}! You conquered the ${leader.region} Pokémon League and earned +4 Revives and +1 Ultra Ball!`;
             document.getElementById('region-clear-kanto-choices').classList.add('hidden');
             document.getElementById('btn-region-clear-ok').classList.remove('hidden');
           }
@@ -4682,12 +4758,25 @@
           if (!p.eliteFourDefeated.includes(leader.id)) {
             p.eliteFourDefeated.push(leader.id);
           }
+          p.pokeballs.ultra_ball = (p.pokeballs.ultra_ball || 0) + 1;
+
+          const regionE4List = leader.region === 'Johto' ? JOHTO_ELITE_FOUR : KANTO_ELITE_FOUR;
+          const allRegionE4Cleared = regionE4List.every(member => p.eliteFourDefeated.includes(member.id));
+          let e4ReviveNote = '';
+          if (allRegionE4Cleared) {
+            p.revives = (p.revives || 0) + 2;
+            e4ReviveNote = ' and +2 Revives for defeating all of the Elite Four';
+            showRewardDropBanner('+2 Revives • +1 Ultra Ball');
+          } else {
+            showRewardDropBanner('+1 Ultra Ball');
+          }
+
           saveData();
           const nextChallenger = getNextChallenger(p);
           const nextLabel = nextChallenger && nextChallenger.isChampion
             ? `Champion ${nextChallenger.name}`
             : `Elite Four ${nextChallenger ? nextChallenger.name : 'next challenger'}`;
-          setNarration(`⚔️ You defeated Elite Four ${leader.name}! Up next: ${nextLabel}!`, 'emerald');
+          setNarration(`⚔️ You defeated Elite Four ${leader.name} and earned +1 Ultra Ball${e4ReviveNote}! Up next: ${nextLabel}!`, 'emerald');
           openGymApproachModal(p, nextChallenger);
           return;
         }
@@ -4695,6 +4784,9 @@
         if (!p.badges.includes(leader.id)) {
           p.badges.push(leader.id);
         }
+        p.revives = (p.revives || 0) + 1;
+        p.pokeballs.ultra_ball = (p.pokeballs.ultra_ball || 0) + 1;
+        showRewardDropBanner('+1 Revive • +1 Ultra Ball');
         // Automatically drop & apply 1 Rare Candy (+1 Pokémon level) when a Gym Leader is defeated
         p.rareCandies = (p.rareCandies || 0) + 1;
         const activePartner = getActivePokemon(p);
@@ -4716,7 +4808,7 @@
         }
         saveData();
         renderAll();
-        setNarration(`🏅 You defeated Gym Leader ${leader.name} and earned the ${leader.badge}!${rareCandyNote}`, 'emerald');
+        setNarration(`🏅 You defeated Gym Leader ${leader.name}, earned the ${leader.badge}, +1 Revive, and +1 Ultra Ball!${rareCandyNote}`, 'emerald');
         openGymBadgeVictoryModal(p, leader);
         if (activePartner) {
           const evo = EVOLUTION_TABLE[activePartner.id];
@@ -4728,33 +4820,7 @@
     }
 
     function recordPokemonDefeatedRewards(p) {
-      if (!p) return [];
-      const count = p.battlesWon || 0;
-      if (count <= 0) return [];
-      const drops = [];
-
-      // Poké Ball: drops 1-3 for every 5 Pokémon defeated
-      if (count % 5 === 0) {
-        const qty = randInt(1, 3);
-        p.pokeballs.poke_ball = (p.pokeballs.poke_ball || 0) + qty;
-        drops.push(`+${qty} Poké Ball${qty > 1 ? 's' : ''}`);
-      }
-
-      // Great Ball: unlocked at Trainer Lv.12, drops 1-2 for every 10 Pokémon defeated
-      if (count % 10 === 0 && isBallUnlocked('great_ball', p)) {
-        const qty = randInt(1, 2);
-        p.pokeballs.great_ball = (p.pokeballs.great_ball || 0) + qty;
-        drops.push(`+${qty} Great Ball${qty > 1 ? 's' : ''}`);
-      }
-
-      // Ultra Ball: unlocked at Trainer Lv.20, drops 1-2 for every 20 Pokémon defeated
-      if (count % 20 === 0 && isBallUnlocked('ultra_ball', p)) {
-        const qty = randInt(1, 2);
-        p.pokeballs.ultra_ball = (p.pokeballs.ultra_ball || 0) + qty;
-        drops.push(`+${qty} Ultra Ball${qty > 1 ? 's' : ''}`);
-      }
-
-      return drops;
+      return [];
     }
 
     function openEeveelutionChoiceModal(partner) {
@@ -4979,8 +5045,11 @@
         if (isMewtwo) {
           p.inCeruleanCave = false;
           p.ceruleanCaveWins = 0;
+          p.pokeballs.ultra_ball = (p.pokeballs.ultra_ball || 0) + 1;
+          catchDrops.push('+1 Ultra Ball');
         } else if (state.enemy.isLegendaryBird) {
-          // Legendary bird encounter resolved
+          p.pokeballs.ultra_ball = (p.pokeballs.ultra_ball || 0) + 1;
+          catchDrops.push('+1 Ultra Ball');
         } else if (p.inCeruleanCave) {
           p.ceruleanCaveWins = (p.ceruleanCaveWins || 0) + 1;
         } else {
@@ -5574,12 +5643,9 @@
 
       const displayBalls = [POKEBALL_DEFS.poke_ball, POKEBALL_DEFS.great_ball, POKEBALL_DEFS.ultra_ball];
       displayBalls.forEach(ball => {
-        const unlocked = isBallUnlocked(ball.key, p);
         const qty = (p.pokeballs && p.pokeballs[ball.key]) || 0;
         const row = document.createElement('div');
-        row.className = `flex items-center justify-between border rounded-xl p-3 ${
-          unlocked ? 'bg-[#182234] border-[#2b3952]' : 'bg-[#131b29] border-[#222d40] opacity-65'
-        }`;
+        row.className = 'flex items-center justify-between border rounded-xl p-3 bg-[#182234] border-[#2b3952]';
         const titleColor = ball.key === 'poke_ball' ? 'text-rose-400' : ball.key === 'great_ball' ? 'text-sky-400' : 'text-amber-400';
         row.innerHTML = `
           <div class="flex items-center gap-3 min-w-0 pr-2">
@@ -5589,8 +5655,6 @@
             <div class="min-w-0">
               <div class="text-xs sm:text-sm font-extrabold ${titleColor} flex items-center gap-1.5 flex-wrap">
                 <span>${ball.name}</span>
-                <span class="text-[11px] text-slate-400 font-bold">• ${ball.displayRate}</span>
-                ${!unlocked ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/60 text-amber-300">Unlocks Trainer Lv.${ball.unlockLevel}</span>` : ''}
               </div>
               <div class="text-[11px] text-slate-300 leading-snug mt-0.5">${ball.ruleText}</div>
             </div>
@@ -5602,6 +5666,24 @@
 
       const list = document.getElementById('items-list');
       list.innerHTML = '';
+
+      // Revive item row (automatically revives partner to 50% HP upon fainting)
+      const reviveQty = p.revives || 0;
+      const reviveRow = document.createElement('div');
+      reviveRow.className = 'flex items-center justify-between bg-[#182234] border border-[#2b3952] rounded-xl p-3';
+      reviveRow.innerHTML = `
+        <div class="flex items-center gap-3 min-w-0 pr-2">
+          <div class="w-11 h-11 rounded-xl bg-[#0f172a] border border-[#2b3952] flex items-center justify-center shrink-0">
+            <img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/revive.png" alt="Revive" class="pixelated w-8 h-8 object-contain" />
+          </div>
+          <div class="min-w-0">
+            <div class="text-xs sm:text-sm font-extrabold text-amber-300">Revive <span class="text-[10px] text-slate-400 font-semibold">(Auto-Use)</span></div>
+            <div class="text-[11px] text-slate-300">Automatically revives a fainted partner to 50% HP • Owned: <b class="text-white">${reviveQty}</b></div>
+          </div>
+        </div>
+        <span class="font-pixel text-xs text-white bg-[#0f172a] border border-[#2b3952] px-2.5 py-1.5 rounded-lg shrink-0">x${reviveQty}</span>
+      `;
+      list.appendChild(reviveRow);
 
       Object.values(ITEM_DEFS).forEach(def => {
         const qty = (p.items && p.items[def.key]) || 0;
@@ -6165,7 +6247,6 @@
         const p = getActiveProfile();
         const partner = getActivePokemon(p);
         const evo = partner ? EVOLUTION_TABLE[partner.id] : null;
-        // Ensure any previously caught over-leveled Pokémon (like Lv.26 Bellsprout) starts/completes its 5-battle countdown cleanly
         if (partner && evo && partner.level >= evo.reqLevel && (!partner.evoBattlesRemaining || partner.evoBattlesRemaining <= 0)) {
           partner.evoBattlesRemaining = 1;
           saveData();
