@@ -1,0 +1,1087 @@
+/* =====================================================================
+   6. BATTLE LOOP, DAMAGE, TRAINER EXP, BALL DROPS, GYM, CHAMPION & MEWTWO
+   ===================================================================== */
+function setNarration(msg, tone = 'normal') {
+  const el = document.getElementById('narration-text');
+  el.textContent = msg;
+  el.classList.remove('text-[#2b3440]', 'text-emerald-700', 'text-amber-700', 'text-sky-700');
+  el.classList.add(
+    tone === 'emerald' ? 'text-emerald-700' :
+    tone === 'amber' ? 'text-amber-700' :
+    tone === 'blue' ? 'text-sky-700' : 'text-[#2b3440]'
+  );
+}
+
+function showRewardDropBanner(itemsText) {
+  const badge = document.getElementById('reward-drop-badge');
+  if (!badge) return;
+  clearTimeout(state.rewardFadeTimer);
+  clearTimeout(state.rewardHideTimer);
+
+  badge.textContent = `🎁 Found ${itemsText}`;
+  badge.classList.remove('hidden', 'anim-pop', 'anim-pop-centered');
+  badge.classList.add('opacity-0');
+  void badge.offsetWidth;
+  badge.classList.remove('opacity-0');
+  badge.classList.add('opacity-100', 'anim-pop-centered');
+
+  state.rewardFadeTimer = setTimeout(() => {
+    badge.classList.remove('opacity-100', 'anim-pop-centered');
+    badge.classList.add('opacity-0');
+    state.rewardHideTimer = setTimeout(() => {
+      badge.classList.add('hidden');
+    }, 520);
+  }, 5000);
+}
+
+function submitAnswer(chosenVal, chosenMoveName = null) {
+  if (state.busy || !state.currentQ) return;
+  const p = getActiveProfile();
+  const partner = getActivePokemon(p);
+  const q = state.currentQ;
+  const isCorrect = String(chosenVal) === String(q.answer);
+  const pName = partner ? getDisplayName(partner) : 'Partner';
+  const moveList = partner ? getMovesForSpecies(partner.id) : MOVE_NAMES_DEFAULT;
+  const usedMove = chosenMoveName || moveList[0];
+
+  p.stats.totalAnswered++;
+  p.stats.concepts[q.concept].total++;
+  p.stats.strategies[q.strategy].total++;
+
+  if (isCorrect) {
+    state.busy = true;
+    sfx.attackHit();
+    p.stats.totalCorrect++;
+    p.stats.concepts[q.concept].right++;
+    p.stats.strategies[q.strategy].right++;
+
+    if (!state.mistakeOnCurrent) {
+      p.streak++;
+      state.gymProgressStreak++;
+      state.consecutiveWrongQuestions = 0;
+
+      // Auto Adjust Difficulty: step up range after 6 consecutive clean solves
+      if (p.settings.autoDifficulty && p.streak > 0 && p.streak % 6 === 0) {
+        const ladder = ['5', '10', 'bridge10', '20'];
+        const idx = ladder.indexOf(p.settings.range);
+        if (idx >= 0 && idx < ladder.length - 1) {
+          p.settings.range = ladder[idx + 1];
+        }
+      }
+    }
+    const isStreak = p.streak >= 3;
+    const streakBonus = isStreak ? 1.25 : 1.0;
+    const calc = calculateBattleDamage({
+      attackerId: partner ? partner.id : 25,
+      attackerLevel: partner ? partner.level : 5,
+      defenderId: state.enemy.id,
+      defenderLevel: state.enemy.level,
+      moveName: usedMove,
+      bonusMultiplier: streakBonus
+    });
+    const dmg = calc.damage;
+
+    const pSprite = document.getElementById('player-sprite');
+    const eSprite = document.getElementById('enemy-sprite');
+    const burst = document.getElementById('attack-burst');
+    pSprite.classList.add('anim-attack-player');
+    setTimeout(() => {
+      burst.classList.remove('hidden');
+      eSprite.classList.add('anim-hit');
+      state.enemy.hp = Math.max(0, state.enemy.hp - dmg);
+      renderAll();
+    }, 200);
+
+    const effNote = calc.effectiveness > 1.05
+      ? " It's super effective (1.6×)!"
+      : calc.effectiveness < 0.95
+        ? " It's not very effective..."
+        : '';
+
+    setNarration(
+      isStreak
+        ? `${p.streak}x Streak! ${pName} used ${usedMove} for ${dmg} DMG!${effNote}`
+        : `${pName} used ${usedMove} and dealt ${dmg} DMG!${effNote}`,
+      'emerald'
+    );
+
+    setTimeout(() => {
+      pSprite.classList.remove('anim-attack-player');
+      eSprite.classList.remove('anim-hit');
+      burst.classList.add('hidden');
+      state.busy = false;
+      state.numpadValue = '';
+      gainExp(isStreak ? 30 : 20);
+
+      const dropNotes = [];
+      const totalCorrect = p.stats.totalCorrect || 0;
+      const totalBallsOwned = (p.pokeballs?.poke_ball || 0) + (p.pokeballs?.great_ball || 0) + (p.pokeballs?.ultra_ball || 0);
+
+      // Safety Net (Zero-Ball Trigger): Professor's Care Package of 3 Poké Balls
+      if (totalBallsOwned === 0) {
+        p.pokeballs.poke_ball = (p.pokeballs.poke_ball || 0) + 3;
+        if (!p.selectedBall) p.selectedBall = 'poke_ball';
+        dropNotes.push("Professor's Care Package (+3 Poké Balls)");
+      } else {
+        // Steady Drip (Every 2 Correct Answers): Drop 1 Poké Ball
+        if (totalCorrect > 0 && totalCorrect % 2 === 0) {
+          p.pokeballs.poke_ball = (p.pokeballs.poke_ball || 0) + 1;
+          dropNotes.push('+1 Poké Ball');
+        }
+        // Milestone Burst (Every 10 Correct Answers):
+        // Lv. 1-12: +3 Poké Balls | Lv. 13-20: +2 Poké Balls, +1 Great Ball | Lv. 21+: +1 Poké Ball, +1 Great Ball, +1 Ultra Ball
+        if (totalCorrect > 0 && totalCorrect % 10 === 0) {
+          const tLv = p.trainerLevel || 1;
+          if (tLv <= 12) {
+            p.pokeballs.poke_ball = (p.pokeballs.poke_ball || 0) + 3;
+            dropNotes.push('Milestone Burst (+3 Poké Balls)');
+          } else if (tLv <= 20) {
+            p.pokeballs.poke_ball = (p.pokeballs.poke_ball || 0) + 2;
+            p.pokeballs.great_ball = (p.pokeballs.great_ball || 0) + 1;
+            dropNotes.push('Milestone Burst (+2 Poké Balls, +1 Great Ball)');
+          } else {
+            p.pokeballs.poke_ball = (p.pokeballs.poke_ball || 0) + 1;
+            p.pokeballs.great_ball = (p.pokeballs.great_ball || 0) + 1;
+            p.pokeballs.ultra_ball = (p.pokeballs.ultra_ball || 0) + 1;
+            dropNotes.push('Milestone Burst (+1 Poké Ball, +1 Great Ball, +1 Ultra Ball)');
+          }
+        }
+      }
+
+      // Streak rewards (every 5 correct in a row): +1 Great Ball & +1 Healing Item
+      if (!state.mistakeOnCurrent && p.streak > 0 && p.streak % 5 === 0) {
+        p.pokeballs.great_ball = (p.pokeballs.great_ball || 0) + 1;
+        const itemDrop = rollDroppedItem();
+        p.items[itemDrop.key] = (p.items[itemDrop.key] || 0) + 1;
+        dropNotes.push(`+1 Great Ball, +1 ${itemDrop.name}`);
+      }
+
+      if (dropNotes.length > 0) {
+        showRewardDropBanner(dropNotes.join(' • '));
+      }
+
+      saveData();
+
+      if (!state.gymBattle && !p.inCeruleanCave && !state.enemy.isMewtwo && !state.pendingGymChallenge && !state.mistakeOnCurrent && state.gymProgressStreak >= 20) {
+        state.pendingGymChallenge = { reason: '20x Streak!' };
+      }
+
+      if (state.enemy.hp <= 0) {
+        if (state.gymBattle) {
+          handleGymPokemonDefeated(p);
+        } else if (state.enemy.isMewtwo) {
+          setNarration(`Lv.80 Mewtwo is weakened! Throw your MASTER BALL to catch it!`, 'amber');
+          renderAll();
+        } else if (state.enemy.isLegendaryBird) {
+          p.pokeballs.ultra_ball = (p.pokeballs.ultra_ball || 0) + 1;
+          const trainerExpRes = awardTrainerExp(p, state.enemy.id, state.enemy.level, false);
+          saveData();
+          setNarration(`⚡ Legendary ${state.enemy.name} is weakened (+${trainerExpRes.gained} Trainer EXP, +1 Ultra Ball)! Throw a Poké Ball or Skip!`, 'amber');
+          renderAll();
+        } else {
+          const trainerExpRes = awardTrainerExp(p, state.enemy.id, state.enemy.level, false);
+          saveData();
+          let msg = `Wild ${state.enemy.name} is weakened (+${trainerExpRes.gained} Trainer EXP)! Catch or Skip!`;
+          if (trainerExpRes.leveledUp) {
+            sfx.levelUp();
+            msg = `🎉 Trainer reached Lv.${trainerExpRes.newLevel}!` +
+              (trainerExpRes.unlocks.length ? ` Unlocked ${trainerExpRes.unlocks.join(' & ')}!` : ' Catch or Skip!');
+          }
+          setNarration(msg, trainerExpRes.leveledUp ? 'blue' : 'amber');
+          renderAll();
+        }
+      } else if (!state.gymBattle && state.enemy.hp <= 35) {
+        setNarration(`Wild ${state.enemy.name} is weak and ready to catch! Throw a Poké Ball, Change Poké Ball, or Skip!`, 'amber');
+        renderAll();
+      } else {
+        nextQuestion();
+      }
+    }, 800);
+  } else {
+    sfx.gentleMiss();
+    p.streak = 0;
+    state.gymProgressStreak = 0;
+    if (!state.mistakeOnCurrent) {
+      state.consecutiveWrongQuestions = (state.consecutiveWrongQuestions || 0) + 1;
+      // Auto Adjust Difficulty: step down range after 2 consecutive questions with mistakes
+      if (p.settings.autoDifficulty && state.consecutiveWrongQuestions >= 2) {
+        const ladder = ['5', '10', 'bridge10', '20'];
+        const idx = ladder.indexOf(p.settings.range);
+        if (idx > 0) {
+          p.settings.range = ladder[idx - 1];
+        }
+        state.consecutiveWrongQuestions = 0;
+      }
+    }
+    state.mistakeOnCurrent = true;
+    state.mistakeCount++;
+    state.lastWrongAnswer = chosenVal;
+
+    const enemyMoves = getMovesForSpecies(state.enemy.id);
+    const enemyMove = enemyMoves[randInt(0, enemyMoves.length - 1)];
+    const enemyCalc = calculateBattleDamage({
+      attackerId: state.enemy.id,
+      attackerLevel: state.enemy.level,
+      defenderId: partner.id,
+      defenderLevel: partner.level,
+      moveName: enemyMove
+    });
+    const dmg = enemyCalc.damage;
+    partner.hp = Math.max(0, partner.hp - dmg);
+
+    const pSprite = document.getElementById('player-sprite');
+    pSprite.classList.add('anim-hit');
+    setTimeout(() => pSprite.classList.remove('anim-hit'), 450);
+
+    const enemyEffNote = enemyCalc.effectiveness > 1.05 ? ' (Super effective 1.6×!)' : '';
+    if (partner.hp <= 0) {
+      if ((p.revives || 0) > 0) {
+        p.revives = Math.max(0, (p.revives || 0) - 1);
+        partner.hp = Math.max(1, Math.ceil(partner.maxHp * 0.5));
+        setNarration(
+          `💖 ${pName} fainted, so a Revive was automatically used! ${pName} recovered to ${partner.hp}/${partner.maxHp} HP (50%)!`,
+          'blue'
+        );
+      } else {
+        partner.hp = Math.max(1, Math.ceil(partner.maxHp * 0.5));
+        setNarration(`${state.enemy.name} used ${enemyMove} for ${dmg} DMG${enemyEffNote}! ${pName} rested to recover 50% HP — check the Hint!`, 'amber');
+      }
+    } else {
+      setNarration(
+        `${state.enemy.name} used ${enemyMove} for ${dmg} DMG${enemyEffNote}! Check the Hint!`,
+        'amber'
+      );
+    }
+    renderAll();
+    saveData();
+
+    if (p.settings.helperMode !== 'off') {
+      openHintModal();
+    }
+  }
+}
+
+function getNextChallenger(p) {
+  const allKantoBadges = GYM_LEADERS.every(g => (p.badges || []).includes(g.id));
+  const allJohtoBadges = JOHTO_GYM_LEADERS.every(g => (p.badges || []).includes(g.id));
+  const e4Done = p.eliteFourDefeated || [];
+  const champs = p.championsDefeated || [];
+
+  if (!allKantoBadges) {
+    return GYM_LEADERS.find(g => !(p.badges || []).includes(g.id));
+  }
+  const nextKantoE4 = KANTO_ELITE_FOUR.find(e => !e4Done.includes(e.id));
+  if (nextKantoE4) {
+    return nextKantoE4;
+  }
+  if (!champs.includes(KANTO_CHAMPION.id)) {
+    return KANTO_CHAMPION;
+  }
+  if (!allJohtoBadges) {
+    return JOHTO_GYM_LEADERS.find(g => !(p.badges || []).includes(g.id));
+  }
+  const nextJohtoE4 = JOHTO_ELITE_FOUR.find(e => !e4Done.includes(e.id));
+  if (nextJohtoE4) {
+    return nextJohtoE4;
+  }
+  if (!champs.includes(JOHTO_CHAMPION.id)) {
+    return JOHTO_CHAMPION;
+  }
+  return JOHTO_CHAMPION;
+}
+
+function openGymApproachModal(p, challengerOverride = null) {
+  const nextChallenger = challengerOverride || getNextChallenger(p);
+  state.pendingGymChallenge = {
+    reason: state.pendingGymChallenge?.reason || 'Challenge Ready!',
+    challenger: nextChallenger
+  };
+
+  const stageBox = document.getElementById('gym-approach-stage');
+  const bgImg = document.getElementById('gym-approach-bg-img');
+  const scrimEl = document.getElementById('gym-approach-scrim');
+  const lineupEl = document.getElementById('gym-approach-lineup');
+  const fallbackEl = document.getElementById('gym-approach-fallback');
+  const typeBadgeEl = document.getElementById('gym-approach-type-badge');
+  const titleEl = document.getElementById('gym-approach-title');
+
+  // Reset modal to Approach mode (in case it was previously used for Badge Victory)
+  document.getElementById('gym-approach-actions').classList.remove('hidden');
+  document.getElementById('gym-victory-actions').classList.add('hidden');
+
+  const specKey = nextChallenger.specialtyType || (nextChallenger.isChampion ? 'champion' : 'normal');
+  const typeStyle = TYPE_BADGE_STYLES[specKey] || TYPE_BADGE_STYLES.normal;
+  typeBadgeEl.textContent = nextChallenger.isMewtwoBoss
+    ? 'LEGENDARY • PSYCHIC'
+    : nextChallenger.isLegendaryBirdBoss
+      ? `LEGENDARY • ${typeStyle.label}`
+      : nextChallenger.isChampion
+        ? 'CHAMPION'
+        : `${typeStyle.label} TYPE`;
+  typeBadgeEl.style.backgroundColor = typeStyle.bg;
+  typeBadgeEl.style.borderColor = typeStyle.border;
+  typeBadgeEl.style.color = typeStyle.text;
+
+  stageBox.style.background = `linear-gradient(180deg, ${typeStyle.gradFrom} 0%, ${typeStyle.gradVia} 58%, ${typeStyle.gradTo} 100%)`;
+
+  if (nextChallenger.cityImg) {
+    bgImg.onload = () => {
+      bgImg.classList.remove('hidden');
+      scrimEl.classList.remove('hidden');
+    };
+    bgImg.onerror = () => {
+      bgImg.classList.add('hidden');
+      scrimEl.classList.add('hidden');
+    };
+    bgImg.src = nextChallenger.cityImg;
+  } else {
+    bgImg.classList.add('hidden');
+    scrimEl.classList.add('hidden');
+  }
+
+  titleEl.textContent = nextChallenger.gymName || (nextChallenger.city ? `${nextChallenger.city} Gym` : 'Gym Challenge');
+
+  lineupEl.innerHTML = '';
+  fallbackEl.classList.add('hidden');
+  fallbackEl.classList.remove('flex');
+
+  if (nextChallenger.isMewtwoBoss || nextChallenger.isLegendaryBirdBoss) {
+    const bossSpeciesId = nextChallenger.isMewtwoBoss ? 150 : nextChallenger.speciesId;
+    const bossName = nextChallenger.name;
+    const mwWrap = document.createElement('div');
+    mwWrap.className = 'shrink-0 flex items-end justify-center pb-1';
+    mwWrap.innerHTML = `
+      <img src="${frontSprite(bossSpeciesId)}" alt="${bossName}"
+           style="height: 152px; width: auto;"
+           class="pixelated object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.8)] anim-float" />
+    `;
+    lineupEl.appendChild(mwWrap);
+    document.getElementById('gym-approach-msg').textContent = nextChallenger.isMewtwoBoss
+      ? 'A powerful presence stirs in the depths of Cerulean Cave! Are you ready to battle Lv.80 Mewtwo?'
+      : nextChallenger.approachPrompt;
+    document.getElementById('modal-gym-approach').classList.remove('hidden');
+    return;
+  }
+
+  const team = nextChallenger.team || [];
+  const splitIdx = Math.floor(team.length / 2);
+  const leftMons = team.slice(0, splitIdx);
+  const rightMons = team.slice(splitIdx);
+
+  // Tighten horizontal overlap based on team size so all sprites stay safely inside 10px side margins
+  const monOverlapPx = team.length >= 6 ? -26 : team.length === 5 ? -24 : -18;
+  const leaderOverlapPx = team.length >= 6 ? -18 : -16;
+
+  const createMonNode = (mon, zLayer) => {
+    const meta = POKEMON_LINEUP_META[mon.id] || { height: 74 };
+    const wrap = document.createElement('div');
+    wrap.style.zIndex = String(zLayer);
+    wrap.style.marginLeft = `${monOverlapPx}px`;
+    wrap.style.marginRight = `${monOverlapPx}px`;
+    wrap.className = `shrink-0 flex items-end justify-center select-none ${meta.flying ? 'self-start mt-1' : ''}`;
+    wrap.innerHTML = `
+      <img src="${frontSprite(mon.id)}" alt="${mon.name}" title="${mon.name} (Lv.${mon.level})"
+           style="height: ${meta.height}px; width: auto;"
+           class="pixelated object-contain drop-shadow-[0_4px_7px_rgba(0,0,0,0.75)] ${meta.flying ? 'anim-float' : ''}" />
+    `;
+    return wrap;
+  };
+
+  leftMons.forEach((mon, idx) => {
+    lineupEl.appendChild(createMonNode(mon, 10 + idx));
+  });
+
+  const leaderWrap = document.createElement('div');
+  leaderWrap.style.zIndex = '25';
+  leaderWrap.style.marginLeft = `${leaderOverlapPx}px`;
+  leaderWrap.style.marginRight = `${leaderOverlapPx}px`;
+  leaderWrap.className = 'shrink-0 flex items-end justify-center select-none';
+  const leaderImg = document.createElement('img');
+  leaderImg.src = GYM_LEADER_SPRITES[nextChallenger.id] || '';
+  leaderImg.alt = nextChallenger.name;
+  leaderImg.style.height = '106px';
+  leaderImg.style.width = 'auto';
+  leaderImg.className = 'pixelated object-contain drop-shadow-[0_5px_9px_rgba(0,0,0,0.85)]';
+  leaderImg.onerror = () => {
+    leaderWrap.classList.add('hidden');
+    document.getElementById('gym-approach-fallback-icon').textContent = nextChallenger.badgeIcon || '🏟️';
+    document.getElementById('gym-approach-fallback-name').textContent = nextChallenger.name.toUpperCase();
+    fallbackEl.classList.remove('hidden');
+    fallbackEl.classList.add('flex');
+  };
+  leaderWrap.appendChild(leaderImg);
+  lineupEl.appendChild(leaderWrap);
+
+  rightMons.forEach((mon, idx) => {
+    lineupEl.appendChild(createMonNode(mon, 20 - idx));
+  });
+
+  document.getElementById('gym-approach-msg').textContent =
+    `Are you ready to battle ${nextChallenger.name}?`;
+
+  document.getElementById('modal-gym-approach').classList.remove('hidden');
+}
+
+function openGymBadgeVictoryModal(p, leader) {
+  const stageBox = document.getElementById('gym-approach-stage');
+  const bgImg = document.getElementById('gym-approach-bg-img');
+  const scrimEl = document.getElementById('gym-approach-scrim');
+  const lineupEl = document.getElementById('gym-approach-lineup');
+  const fallbackEl = document.getElementById('gym-approach-fallback');
+  const typeBadgeEl = document.getElementById('gym-approach-type-badge');
+  const titleEl = document.getElementById('gym-approach-title');
+
+  const specKey = leader.specialtyType || 'normal';
+  const typeStyle = TYPE_BADGE_STYLES[specKey] || TYPE_BADGE_STYLES.normal;
+  typeBadgeEl.textContent = `${typeStyle.label} BADGE`;
+  typeBadgeEl.style.backgroundColor = typeStyle.bg;
+  typeBadgeEl.style.borderColor = typeStyle.border;
+  typeBadgeEl.style.color = typeStyle.text;
+
+  stageBox.style.background = `linear-gradient(180deg, ${typeStyle.gradFrom} 0%, ${typeStyle.gradVia} 58%, ${typeStyle.gradTo} 100%)`;
+
+  if (leader.cityImg) {
+    bgImg.onload = () => {
+      bgImg.classList.remove('hidden');
+      scrimEl.classList.remove('hidden');
+    };
+    bgImg.onerror = () => {
+      bgImg.classList.add('hidden');
+      scrimEl.classList.add('hidden');
+    };
+    bgImg.src = leader.cityImg;
+  } else {
+    bgImg.classList.add('hidden');
+    scrimEl.classList.add('hidden');
+  }
+
+  titleEl.textContent = leader.gymName || `${leader.city} Gym`;
+
+  lineupEl.innerHTML = '';
+  fallbackEl.classList.add('hidden');
+  fallbackEl.classList.remove('flex');
+
+  const bigBadgeVisual = getBadgeArtworkHtml(
+    leader.id,
+    'w-28 h-28 sm:w-32 sm:h-32',
+    'drop-shadow-[0_8px_18px_rgba(0,0,0,0.75)]'
+  );
+
+  const badgeCenterWrap = document.createElement('div');
+  badgeCenterWrap.className = 'w-full h-full flex items-center justify-center anim-pop';
+  badgeCenterWrap.innerHTML = `
+    <div class="w-36 h-36 sm:w-40 sm:h-40 rounded-full bg-white/15 backdrop-blur-[2px] border-2 border-white/40 shadow-[0_0_30px_rgba(253,224,71,0.45)] flex items-center justify-center anim-float">
+      ${bigBadgeVisual}
+    </div>
+  `;
+  lineupEl.appendChild(badgeCenterWrap);
+
+  const playerName = p.name || 'Trainer';
+  const badgeName = leader.badge || 'Gym Badge';
+  const congratsVariants = [
+    `Congratulations, ${playerName}! You got the ${badgeName}!`,
+    `Amazing battle, ${playerName}! You earned the ${badgeName}!`,
+    `Way to go, ${playerName}! The ${badgeName} is yours!`,
+    `Victory! Congratulations, ${playerName}, you won the ${badgeName}!`
+  ];
+  document.getElementById('gym-approach-msg').textContent =
+    congratsVariants[randInt(0, congratsVariants.length - 1)];
+
+  document.getElementById('gym-approach-actions').classList.add('hidden');
+  document.getElementById('gym-victory-actions').classList.remove('hidden');
+  document.getElementById('modal-gym-approach').classList.remove('hidden');
+}
+
+function startNextGymLeader(p, challengerOverride = null) {
+  const nextChallenger = challengerOverride || getNextChallenger(p);
+  state.pendingGymChallenge = null;
+
+  if (nextChallenger.isMewtwoBoss) {
+    state.gymBattle = null;
+    p.stageIndex = STAGES.findIndex(s => s.id === 'cave');
+    const mwShiny = rollShiny(p);
+    state.enemy = { id: 150, name: 'Mewtwo', level: 80, hp: 100, maxHp: 100, isMewtwo: true, isShiny: mwShiny };
+    sfx.levelUp();
+    setNarration(
+      mwShiny
+        ? `✨ A wild SHINY Lv.80 Mewtwo appeared deep inside Cerulean Cave!`
+        : `⚡ A wild Lv.80 Mewtwo appeared deep inside Cerulean Cave!`,
+      'blue'
+    );
+    renderAll();
+    if (mwShiny) triggerShinyBurst('enemy');
+    nextQuestion();
+    return;
+  }
+
+  if (nextChallenger.isLegendaryBirdBoss) {
+    state.gymBattle = null;
+    const bStageIdx = STAGES.findIndex(s => s.id === nextChallenger.stageId);
+    if (bStageIdx >= 0) p.stageIndex = bStageIdx;
+    const birdShiny = rollShiny(p);
+    state.enemy = {
+      id: nextChallenger.speciesId,
+      name: nextChallenger.name,
+      level: nextChallenger.level,
+      hp: 100,
+      maxHp: 100,
+      isShiny: birdShiny,
+      isLegendaryBird: true,
+      locationName: nextChallenger.locationName
+    };
+    sfx.levelUp();
+    setNarration(
+      birdShiny
+        ? `✨ A wild SHINY Lv.50 ${nextChallenger.name} appeared at ${nextChallenger.locationName}!`
+        : `⚡ A wild Lv.50 ${nextChallenger.name} appeared at ${nextChallenger.locationName}!`,
+      'blue'
+    );
+    renderAll();
+    if (birdShiny) triggerShinyBurst('enemy');
+    nextQuestion();
+    return;
+  }
+
+  state.gymBattle = { leader: nextChallenger, index: 0 };
+  const stageIdx = STAGES.findIndex(s => s.id === nextChallenger.stage);
+  if (stageIdx >= 0) p.stageIndex = stageIdx;
+  const first = nextChallenger.team[0];
+  state.enemy = { id: first.id, name: first.name, level: first.level, hp: 100, maxHp: 100, isShiny: false };
+  sfx.levelUp();
+  const total = nextChallenger.team.length;
+  const titleMsg = nextChallenger.isChampion
+    ? `🏆 ${nextChallenger.name} of the ${nextChallenger.region} Region challenges you! (1/${total}: ${first.name})`
+    : nextChallenger.isEliteFour
+      ? `⚔️ Elite Four ${nextChallenger.name} challenges you! (1/${total}: ${first.name})`
+      : `🏆 Gym Leader ${nextChallenger.name} challenges you! (1/${total}: ${first.name})`;
+  setNarration(titleMsg, 'blue');
+  renderAll();
+  nextQuestion();
+}
+
+function handleGymPokemonDefeated(p) {
+  const gb = state.gymBattle;
+  const defeatedMon = gb.leader.team[gb.index];
+  const trainerExpRes = awardTrainerExp(p, defeatedMon.id, defeatedMon.level, true);
+  saveData();
+
+  const total = gb.leader.team.length;
+  gb.index++;
+  if (gb.index < total) {
+    const nextMon = gb.leader.team[gb.index];
+    state.enemy = { id: nextMon.id, name: nextMon.name, level: nextMon.level, hp: 100, maxHp: 100, isShiny: false };
+    const lvMsg = trainerExpRes.leveledUp ? ` (Trainer Lv.${trainerExpRes.newLevel}!)` : '';
+    setNarration(`${gb.leader.name} sent out ${nextMon.name}! (+${trainerExpRes.gained} Trainer EXP${lvMsg})`, 'blue');
+    renderAll();
+    nextQuestion();
+  } else {
+    const leader = gb.leader;
+    state.gymBattle = null;
+    state.gymProgressStreak = 0;
+    state.gymProgressWins = 0;
+    sfx.catchFanfare();
+
+    if (leader.isChampion) {
+      if (!Array.isArray(p.championsDefeated)) p.championsDefeated = [];
+      if (!p.championsDefeated.includes(leader.id)) {
+        p.championsDefeated.push(leader.id);
+      }
+
+      p.revives = (p.revives || 0) + 4;
+      p.pokeballs.ultra_ball = (p.pokeballs.ultra_ball || 0) + 1;
+      showRewardDropBanner('+4 Revives • +1 Ultra Ball');
+
+      if (leader.region === 'Kanto') {
+        if (!Array.isArray(p.rewards)) p.rewards = [];
+        if (!p.rewards.includes('kanto_ribbon')) {
+          p.rewards.push('kanto_ribbon');
+        }
+        saveData();
+        setNarration(`🏆 You defeated ${leader.name}, earned the Kanto Ribbon, +4 Revives, and +1 Ultra Ball!`, 'emerald');
+        document.getElementById('region-clear-title').textContent = 'KANTO CHAMPION DEFEATED!';
+        document.getElementById('region-clear-text').textContent =
+          'You earned the Kanto Ribbon, +4 Revives, and +1 Ultra Ball! The guard blocking Cerulean Cave steps aside. Do you venture forward?';
+        document.getElementById('region-clear-kanto-choices').classList.remove('hidden');
+        document.getElementById('btn-region-clear-ok').classList.add('hidden');
+      } else {
+        saveData();
+        setNarration(`🏆 You defeated ${leader.name}, became Champion, and earned +4 Revives and +1 Ultra Ball!`, 'emerald');
+        document.getElementById('region-clear-title').textContent = `${leader.region.toUpperCase()} CHAMPION DEFEATED!`;
+        document.getElementById('region-clear-text').textContent =
+          `Congratulations, Champion ${p.name}! You conquered the ${leader.region} Pokémon League and earned +4 Revives and +1 Ultra Ball!`;
+        document.getElementById('region-clear-kanto-choices').classList.add('hidden');
+        document.getElementById('btn-region-clear-ok').classList.remove('hidden');
+      }
+      document.getElementById('modal-region-clear').classList.remove('hidden');
+      return;
+    }
+
+    if (leader.isEliteFour) {
+      if (!Array.isArray(p.eliteFourDefeated)) p.eliteFourDefeated = [];
+      if (!p.eliteFourDefeated.includes(leader.id)) {
+        p.eliteFourDefeated.push(leader.id);
+      }
+      p.pokeballs.ultra_ball = (p.pokeballs.ultra_ball || 0) + 1;
+
+      const regionE4List = leader.region === 'Johto' ? JOHTO_ELITE_FOUR : KANTO_ELITE_FOUR;
+      const allRegionE4Cleared = regionE4List.every(member => p.eliteFourDefeated.includes(member.id));
+      let e4ReviveNote = '';
+      if (allRegionE4Cleared) {
+        p.revives = (p.revives || 0) + 2;
+        e4ReviveNote = ' and +2 Revives for defeating all of the Elite Four';
+        showRewardDropBanner('+2 Revives • +1 Ultra Ball');
+      } else {
+        showRewardDropBanner('+1 Ultra Ball');
+      }
+
+      saveData();
+      const nextChallenger = getNextChallenger(p);
+      const nextLabel = nextChallenger && nextChallenger.isChampion
+        ? `Champion ${nextChallenger.name}`
+        : `Elite Four ${nextChallenger ? nextChallenger.name : 'next challenger'}`;
+      setNarration(`⚔️ You defeated Elite Four ${leader.name} and earned +1 Ultra Ball${e4ReviveNote}! Up next: ${nextLabel}!`, 'emerald');
+      openGymApproachModal(p, nextChallenger);
+      return;
+    }
+
+    if (!p.badges.includes(leader.id)) {
+      p.badges.push(leader.id);
+    }
+    p.revives = (p.revives || 0) + 1;
+    p.pokeballs.ultra_ball = (p.pokeballs.ultra_ball || 0) + 1;
+    showRewardDropBanner('+1 Revive • +1 Ultra Ball');
+    // Automatically drop & apply 1 Rare Candy (+1 Pokémon level) when a Gym Leader is defeated
+    p.rareCandies = (p.rareCandies || 0) + 1;
+    const activePartner = getActivePokemon(p);
+    let rareCandyNote = '';
+    if (activePartner) {
+      p.rareCandies = Math.max(0, p.rareCandies - 1);
+      activePartner.level++;
+      activePartner.maxHp += 3;
+      activePartner.hp = activePartner.maxHp;
+      activePartner.expToNext = 60 + activePartner.level * 12;
+      rareCandyNote = ` 🍬 A Rare Candy raised ${getDisplayName(activePartner)} to Lv.${activePartner.level}!`;
+    }
+    if (leader.id === 'koga') {
+      p.pendingLegendaryBird = 'zapdos';
+    } else if (leader.id === 'blaine') {
+      p.pendingLegendaryBird = 'articuno';
+    } else if (leader.id === 'giovanni') {
+      p.pendingLegendaryBird = 'moltres';
+    }
+    saveData();
+    renderAll();
+    setNarration(`🏅 You defeated Gym Leader ${leader.name}, earned the ${leader.badge}, +1 Revive, and +1 Ultra Ball!${rareCandyNote}`, 'emerald');
+    openGymBadgeVictoryModal(p, leader);
+    if (activePartner) {
+      const evo = EVOLUTION_TABLE[activePartner.id];
+      if ((activePartner.id === 133 && activePartner.level >= 9) || (evo && activePartner.level >= evo.reqLevel)) {
+        triggerPartnerEvolution(activePartner);
+      }
+    }
+  }
+}
+
+function recordPokemonDefeatedRewards(p) {
+  return [];
+}
+
+function openEeveelutionChoiceModal(partner) {
+  const oldName = getDisplayName(partner);
+  document.getElementById('eevee-evo-text').textContent =
+    `${oldName} is evolving! Pick which Eeveelution you want:`;
+
+  const grid = document.getElementById('eeveelution-grid');
+  grid.innerHTML = '';
+
+  EEVEELUTIONS.forEach(evo => {
+    const st = TYPE_BADGE_STYLES[evo.type] || TYPE_BADGE_STYLES.normal;
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'p-2.5 rounded-xl border-2 border-[#2b3440] bg-white hover:bg-amber-50 hover:border-amber-500 shadow-[0_3px_0_#2b3440] active:translate-y-0.5 transition flex flex-col items-center cursor-pointer';
+    card.innerHTML = `
+      <img src="${frontSprite(evo.id, partner.isShiny)}" alt="${evo.name}" class="pixelated w-16 h-16 object-contain drop-shadow" />
+      <span class="text-xs font-extrabold text-[#2b3440] mt-1">${evo.name}</span>
+      <span class="mt-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase" style="background-color:${st.bg};color:${st.text};">${st.label}</span>
+    `;
+    card.onclick = () => {
+      sfx.levelUp();
+      partner.id = evo.id;
+      partner.name = evo.name;
+      partner.evoBattlesRemaining = 0;
+      saveData();
+      document.getElementById('modal-eeveelution').classList.add('hidden');
+      document.getElementById('evo-text').textContent = `${oldName} evolved into ${evo.name}!`;
+      document.getElementById('evo-sprite').src = frontSprite(evo.id, partner.isShiny);
+      document.getElementById('modal-evolution').classList.remove('hidden');
+      renderAll();
+    };
+    grid.appendChild(card);
+  });
+
+  document.getElementById('modal-eeveelution').classList.remove('hidden');
+}
+
+function triggerPartnerEvolution(partner) {
+  if (!partner) return false;
+  const evo = EVOLUTION_TABLE[partner.id];
+  if (partner.id === 133 && partner.level >= 9) {
+    partner.evoBattlesRemaining = 0;
+    openEeveelutionChoiceModal(partner);
+    return true;
+  }
+  if (evo && partner.level >= evo.reqLevel) {
+    partner.evoBattlesRemaining = 0;
+    const oldName = getDisplayName(partner);
+    partner.id = evo.toId;
+    partner.name = evo.toName;
+    document.getElementById('evo-text').textContent = `${oldName} evolved into ${evo.toName}!`;
+    document.getElementById('evo-sprite').src = frontSprite(evo.toId, partner.isShiny);
+    document.getElementById('modal-evolution').classList.remove('hidden');
+    return true;
+  }
+  return false;
+}
+
+function recordPartnerBattleCompletion(p) {
+  const partner = getActivePokemon(p);
+  if (!partner || !partner.evoBattlesRemaining || partner.evoBattlesRemaining <= 0) return;
+  partner.evoBattlesRemaining = Math.max(0, partner.evoBattlesRemaining - 1);
+  if (partner.evoBattlesRemaining === 0) {
+    sfx.levelUp();
+    triggerPartnerEvolution(partner);
+  }
+}
+
+function gainExp(amount) {
+  const p = getActiveProfile();
+  const partner = getActivePokemon(p);
+  if (!partner) return;
+
+  partner.exp += amount;
+  if (partner.exp >= partner.expToNext) {
+    partner.exp -= partner.expToNext;
+    partner.level++;
+    partner.maxHp += 3;
+    partner.hp = partner.maxHp;
+    partner.expToNext = 60 + partner.level * 12;
+    sfx.levelUp();
+
+    const evo = EVOLUTION_TABLE[partner.id];
+    if ((partner.evoBattlesRemaining || 0) > 0) {
+      partner.evoBattlesRemaining = Math.max(0, partner.evoBattlesRemaining - 1);
+    }
+    const waitingOnCapturedBattles = (partner.evoBattlesRemaining || 0) > 0;
+    if (!waitingOnCapturedBattles && ((partner.id === 133 && partner.level >= 9) || (evo && partner.level >= evo.reqLevel))) {
+      triggerPartnerEvolution(partner);
+    } else {
+      setNarration(`🎉 ${getDisplayName(partner)} grew to Lv.${partner.level} and restored full HP!`, 'blue');
+    }
+  }
+  saveData();
+  renderAll();
+}
+
+function throwPokeBall() {
+  if (state.busy || state.gymBattle) return;
+  const p = getActiveProfile();
+  const isMewtwo = Boolean(state.enemy.isMewtwo);
+  let activeBallKey = isMewtwo ? 'master_ball' : (p.selectedBall || 'poke_ball');
+
+  if (!isMewtwo) {
+    if (!isBallUnlocked(activeBallKey, p) || (p.pokeballs?.[activeBallKey] || 0) <= 0) {
+      setNarration(`You don't have any ${POKEBALL_DEFS[activeBallKey]?.name || 'Poké Balls'} left!`, 'amber');
+      renderAll();
+      return;
+    }
+  }
+
+  const evalInfo = evaluatePokeball(activeBallKey, state.enemy, p);
+  if (!isMewtwo) {
+    p.pokeballs[activeBallKey] = Math.max(0, (p.pokeballs[activeBallKey] || 0) - 1);
+    if (p.pokeballs[activeBallKey] === 0) {
+      if ((p.pokeballs.poke_ball || 0) > 0) p.selectedBall = 'poke_ball';
+      else if (isBallUnlocked('great_ball', p) && (p.pokeballs.great_ball || 0) > 0) p.selectedBall = 'great_ball';
+      else if (isBallUnlocked('ultra_ball', p) && (p.pokeballs.ultra_ball || 0) > 0) p.selectedBall = 'ultra_ball';
+    }
+    saveData();
+  }
+
+  state.busy = true;
+  sfx.click();
+  document.getElementById('catch-action-row').classList.add('hidden');
+
+  const ball = document.getElementById('pokeball-anim');
+  const ballImg = document.getElementById('pokeball-anim-img');
+  ballImg.src = evalInfo.def.img;
+  ballImg.alt = evalInfo.def.name;
+
+  const eSprite = document.getElementById('enemy-sprite');
+  ball.classList.remove('hidden', 'anim-ball-throw', 'anim-ball-wobble');
+  void ball.offsetWidth;
+  ball.classList.add('anim-ball-throw');
+  setNarration(
+    isMewtwo
+      ? `Throwing the MASTER BALL at Lv.80 Mewtwo...`
+      : `Throwing a ${evalInfo.def.name} at ${state.enemy.name} (${evalInfo.chancePct}% catch rate)...`,
+    'blue'
+  );
+
+  const caughtSuccess = isMewtwo || (Math.random() * 100 < evalInfo.chancePct);
+
+  setTimeout(() => {
+    eSprite.style.opacity = '0.15';
+    ball.classList.remove('anim-ball-throw');
+    ball.classList.add('anim-ball-wobble');
+    sfx.ballWobble();
+    setTimeout(() => sfx.ballWobble(), 450);
+    setTimeout(() => sfx.ballWobble(), 900);
+  }, 650);
+
+  setTimeout(() => {
+    ball.classList.add('hidden');
+    eSprite.style.opacity = '1';
+
+    if (!caughtSuccess) {
+      state.busy = false;
+      const fleeRate = getInvisibleFleeRate(state.enemy);
+      if (fleeRate > 0 && Math.random() < fleeRate) {
+        state.busy = true;
+        sfx.flee();
+        eSprite.classList.remove('anim-float', 'anim-flee');
+        void eSprite.offsetWidth;
+        eSprite.classList.add('anim-flee');
+
+        const fledName = state.enemy.name;
+        p.battlesWon++;
+        const fleeDrops = recordPokemonDefeatedRewards(p);
+        recordPartnerBattleCompletion(p);
+        if (p.inCeruleanCave) {
+          p.ceruleanCaveWins = (p.ceruleanCaveWins || 0) + 1;
+        } else {
+          state.gymProgressWins++;
+          p.stageIndex = (p.stageIndex + 1) % STAGES.length;
+          if (!state.pendingGymChallenge && state.gymProgressWins >= 20) {
+            state.pendingGymChallenge = { reason: '20 Pokémon Beaten!' };
+          }
+        }
+        saveData();
+        const fleeDropNote = fleeDrops.length ? ` (Found ${fleeDrops.join(', ')}!)` : '';
+        setNarration(`💨 Oh no! Wild ${fledName} broke free and fled into the tall grass!${fleeDropNote}`, 'amber');
+        setTimeout(() => {
+          eSprite.classList.remove('anim-flee');
+          eSprite.classList.add('anim-float');
+          state.busy = false;
+          if (p.inCeruleanCave && p.ceruleanCaveWins >= 30) {
+            openGymApproachModal(p, MEWTWO_BOSS);
+          } else if (state.pendingGymChallenge) {
+            openGymApproachModal(p);
+          } else {
+            spawnWildPokemon();
+          }
+        }, 1350);
+        return;
+      }
+      sfx.gentleMiss();
+      setNarration(`Oh no! ${state.enemy.name} broke free from the ${evalInfo.def.name}! Try again or skip!`, 'amber');
+      renderAll();
+      return;
+    }
+
+    sfx.catchFanfare();
+    const catchLv = isMewtwo ? 80 : (state.enemy.level || 4);
+    const wasShiny = Boolean(state.enemy.isShiny);
+    const caughtMon = makePokemonInstance(state.enemy.id, state.enemy.name, catchLv, '', wasShiny, true);
+    p.caught.push(caughtMon);
+    p.battlesWon++;
+    const catchDrops = recordPokemonDefeatedRewards(p);
+    if (p.activePokemonUid !== caughtMon.uid) {
+      recordPartnerBattleCompletion(p);
+    }
+
+    // Award Trainer EXP if caught before 0 HP
+    let trainerExpRes = { gained: 0, leveledUp: false, newLevel: p.trainerLevel, unlocks: [] };
+    if (state.enemy.hp > 0) {
+      trainerExpRes = awardTrainerExp(p, state.enemy.id, state.enemy.level, false);
+    }
+
+    if (isMewtwo) {
+      p.inCeruleanCave = false;
+      p.ceruleanCaveWins = 0;
+      p.pokeballs.ultra_ball = (p.pokeballs.ultra_ball || 0) + 1;
+      catchDrops.push('+1 Ultra Ball');
+    } else if (state.enemy.isLegendaryBird) {
+      p.pokeballs.ultra_ball = (p.pokeballs.ultra_ball || 0) + 1;
+      catchDrops.push('+1 Ultra Ball');
+    } else if (p.inCeruleanCave) {
+      p.ceruleanCaveWins = (p.ceruleanCaveWins || 0) + 1;
+    } else {
+      state.gymProgressWins++;
+      p.stageIndex = (p.stageIndex + 1) % STAGES.length;
+      if (!state.pendingGymChallenge && state.gymProgressWins >= 20) {
+        state.pendingGymChallenge = { reason: '20 Pokémon Beaten!' };
+      }
+    }
+    saveData();
+
+    const expTag = trainerExpRes.gained > 0 ? ` (+${trainerExpRes.gained} Trainer EXP)` : '';
+    const dropTag = catchDrops.length > 0 ? ` • 🎁 ${catchDrops.join(', ')}!` : '';
+    setNarration(
+      wasShiny
+        ? `✨ Gotcha! Shiny ${state.enemy.name} (Lv.${catchLv}) was caught in a ${evalInfo.def.name}!${expTag}${dropTag}`
+        : `Gotcha! ${state.enemy.name} (Lv.${catchLv}) was caught in a ${evalInfo.def.name}!${expTag}${dropTag}`,
+      'emerald'
+    );
+    state.busy = false;
+    const afterCatchStep = () => {
+      if (isMewtwo) {
+        setNarration('🎉 Mewtwo joined your Pokédex! Your journey continues in Johto!', 'emerald');
+        spawnWildPokemon();
+      } else if (p.inCeruleanCave && p.ceruleanCaveWins >= 30) {
+        openGymApproachModal(p, MEWTWO_BOSS);
+      } else if (state.pendingGymChallenge) {
+        openGymApproachModal(p);
+      } else {
+        spawnWildPokemon();
+      }
+    };
+
+    if (p.settings.renameOnCatch !== false) {
+      openNicknameModal(caughtMon.uid, afterCatchStep);
+    } else {
+      renderAll();
+      afterCatchStep();
+    }
+  }, 2150);
+}
+
+function skipCatch() {
+  if (state.busy) return;
+  const p = getActiveProfile();
+  sfx.click();
+  p.battlesWon++;
+  const skipDrops = recordPokemonDefeatedRewards(p);
+  recordPartnerBattleCompletion(p);
+  saveData();
+  if (skipDrops.length > 0) {
+    setNarration(`🎁 Milestone Reward: ${skipDrops.join(', ')}!`, 'blue');
+  }
+
+  if (state.enemy.hp > 0) {
+    awardTrainerExp(p, state.enemy.id, state.enemy.level, false);
+  }
+
+  if (state.enemy.isLegendaryBird) {
+    saveData();
+    spawnWildPokemon();
+    return;
+  }
+
+  if (p.inCeruleanCave) {
+    p.ceruleanCaveWins = (p.ceruleanCaveWins || 0) + 1;
+    saveData();
+    if (p.ceruleanCaveWins >= 30) {
+      openGymApproachModal(p, MEWTWO_BOSS);
+    } else {
+      spawnWildPokemon();
+    }
+    return;
+  }
+
+  state.gymProgressWins++;
+  p.stageIndex = (p.stageIndex + 1) % STAGES.length;
+  if (!state.pendingGymChallenge && state.gymProgressWins >= 20) {
+    state.pendingGymChallenge = { reason: '20 Pokémon Beaten!' };
+  }
+  saveData();
+  if (state.pendingGymChallenge) {
+    openGymApproachModal(p);
+  } else {
+    spawnWildPokemon();
+  }
+}
+
+function spawnWildPokemon() {
+  const p = getActiveProfile();
+  if (!Array.isArray(p.legendaryBirdsHandled)) p.legendaryBirdsHandled = [];
+
+  // Check post-Gym Legendary Bird encounters (75% chance after Soul Badge, Volcano Badge, or all 8 Kanto Badges)
+  const birdChecks = [
+    { key: 'zapdos',   unlocked: p.badges.includes('koga') },
+    { key: 'articuno', unlocked: p.badges.includes('blaine') },
+    { key: 'moltres',  unlocked: GYM_LEADERS.every(g => p.badges.includes(g.id)) && (p.eliteFourDefeated || []).length === 0 }
+  ];
+
+  for (const chk of birdChecks) {
+    if (chk.unlocked && !p.legendaryBirdsHandled.includes(chk.key)) {
+      p.legendaryBirdsHandled.push(chk.key);
+      p.pendingLegendaryBird = null;
+      if (Math.random() < 0.75) {
+        const bird = LEGENDARY_BIRD_ENCOUNTERS[chk.key];
+        saveData();
+        openGymApproachModal(p, bird);
+        return;
+      }
+      saveData();
+    }
+  }
+
+  if (p.inCeruleanCave) {
+    const caveStageIdx = STAGES.findIndex(s => s.id === 'cave');
+    if (caveStageIdx >= 0) p.stageIndex = caveStageIdx;
+    const pick = CERULEAN_CAVE_POOL[randInt(0, CERULEAN_CAVE_POOL.length - 1)];
+    const lv = randInt(55, 67);
+    const isShiny = rollShiny(p);
+    state.enemy = { id: pick.id, name: pick.name, level: lv, hp: 100, maxHp: 100, isShiny };
+    setNarration(
+      isShiny
+        ? `✨ A wild SHINY ${pick.name} (Lv.${lv}) appeared in Cerulean Cave! (${p.ceruleanCaveWins || 0}/30)`
+        : `Wild ${pick.name} (Lv.${lv}) appeared in Cerulean Cave! (${p.ceruleanCaveWins || 0}/30)`,
+      isShiny ? 'blue' : 'normal'
+    );
+    renderAll();
+    if (isShiny) triggerShinyBurst('enemy');
+    nextQuestion();
+    return;
+  }
+
+  const kantoCleared = (p.championsDefeated || []).includes(KANTO_CHAMPION.id);
+  const validStages = STAGES.filter(s => kantoCleared ? s.region === 'Johto' : s.region === 'Kanto');
+  const currentStage = STAGES[p.stageIndex % STAGES.length];
+  if (!validStages.some(s => s.id === currentStage.id)) {
+    const fallbackStage = validStages[0] || STAGES[0];
+    p.stageIndex = STAGES.findIndex(s => s.id === fallbackStage.id);
+  }
+
+  const stage = STAGES[p.stageIndex % STAGES.length];
+  const pool = WILD_POOL[stage.id] || WILD_POOL.grass;
+  const pick = pool[randInt(0, pool.length - 1)];
+  const trainerLv = p.trainerLevel || 1;
+  const lv = Math.max(2, trainerLv + 5);
+  const isShiny = rollShiny(p);
+
+  state.enemy = { id: pick.id, name: pick.name, level: lv, hp: 100, maxHp: 100, isShiny };
+  setNarration(
+    isShiny
+      ? `✨ A wild SHINY ${pick.name} (Lv.${lv}) appeared! Solve to attack!`
+      : `Wild ${pick.name} (Lv.${lv}) appeared! Solve to attack!`,
+    isShiny ? 'blue' : 'normal'
+  );
+  renderAll();
+  if (isShiny) triggerShinyBurst('enemy');
+  nextQuestion();
+}
+
+function nextQuestion() {
+  state.mistakeCount = 0;
+  state.mistakeOnCurrent = false;
+  state.lastWrongAnswer = null;
+  state.answerRevealed = false;
+  state.hintCountedForCurrentQ = false;
+  state.answerCountedForCurrentQ = false;
+  state.stackedSpotCol = null;
+  state.numpadValue = '';
+  state.currentQ = generateProblem();
+  renderQuestion();
+}
+

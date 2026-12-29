@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pokémon Math Battle</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Retro Pixel + Clean Readable Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="flex flex-col items-center justify-center p-2 sm:p-4">
+
+  <!-- MAIN HANDHELD BATTLE VIEWPORT -->
+  <div id="game-shell" class="w-full max-w-4xl flex flex-col gap-2">
+
+    <!-- Compact Top Bar -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-[#232d3b] text-white px-3 py-2 rounded-xl border-2 border-[#3b4a5e] shadow-md">
+      <!-- Row 1 on Mobile: Trainer + Level Badge + Save/Progress/Settings/Mute -->
+      <div class="flex items-center justify-between gap-2 w-full sm:w-auto">
+        <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+          <button id="btn-profiles" class="flex items-center gap-1.5 bg-[#344257] hover:bg-[#42546e] px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer max-w-[140px] sm:max-w-none">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block shrink-0"></span>
+            <span id="header-profile-name" class="truncate">Trainer</span>
+            <span class="opacity-75 shrink-0">▾</span>
+          </button>
+          <span id="header-trainer-level" title="Trainer Level & EXP" class="bg-amber-500/20 border border-amber-400/60 text-amber-200 px-2 py-1 rounded-lg text-[11px] font-extrabold whitespace-nowrap">
+            🏅 Lv.1
+          </span>
+          <span id="header-stage-badge" class="hidden md:inline-block bg-emerald-700/80 text-emerald-100 px-2 py-1 rounded text-[11px] font-semibold">Route 1</span>
+        </div>
+
+        <div class="flex items-center gap-1 sm:hidden">
+          <button id="btn-save-m" title="Save Progress" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2 py-1.5 rounded-lg text-xs font-bold cursor-pointer">💾</button>
+          <button id="btn-progress-m" title="Progress" class="bg-sky-600 hover:bg-sky-500 text-white px-2 py-1.5 rounded-lg text-xs font-bold cursor-pointer">📊</button>
+          <button id="btn-settings-m" title="Settings" class="bg-slate-600 hover:bg-slate-500 text-white px-2 py-1.5 rounded-lg text-xs font-bold cursor-pointer">⚙️</button>
+          <button id="btn-mute-m" title="Toggle Sound" class="bg-slate-700 hover:bg-slate-600 text-white px-2 py-1.5 rounded-lg text-xs font-bold cursor-pointer">🔊</button>
+        </div>
+      </div>
+
+      <!-- Row 2 on Mobile: Bigger Pokédex & Items buttons (inline on desktop) -->
+      <div class="flex items-center gap-2 w-full sm:w-auto">
+        <button id="btn-pokedex" class="flex-1 sm:flex-initial bg-amber-500 hover:bg-amber-400 text-[#2b1f00] px-3 py-2 sm:py-1.5 rounded-lg text-sm sm:text-xs font-bold cursor-pointer flex items-center justify-center gap-1.5">
+          <span>📖</span>
+          <span>Pokédex</span>
+          <span id="pokedex-count" class="bg-white/80 text-[#2b1f00] px-1.5 rounded text-[11px] sm:text-[10px]">1</span>
+        </button>
+        <button id="btn-items" class="flex-1 sm:flex-initial bg-rose-500 hover:bg-rose-400 text-white px-3 py-2 sm:py-1.5 rounded-lg text-sm sm:text-xs font-bold cursor-pointer flex items-center justify-center gap-1.5">
+          <span>🎒</span>
+          <span>Items</span>
+          <span id="items-count" class="bg-white/90 text-rose-700 px-1.5 rounded text-[11px] sm:text-[10px]">1</span>
+        </button>
+
+        <div class="hidden sm:flex items-center gap-1.5">
+          <button id="btn-save" title="Save Progress" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer">💾 Save</button>
+          <button id="btn-progress" class="bg-sky-600 hover:bg-sky-500 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer">📊 Progress</button>
+          <button id="btn-settings" class="bg-slate-600 hover:bg-slate-500 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer">⚙️</button>
+          <button id="btn-mute" title="Toggle Sound" class="bg-slate-700 hover:bg-slate-600 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer">🔊</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- UPPER ARENA: BATTLEFIELD -->
+    <section id="battle-arena" class="stage-grass relative w-full h-[290px] sm:h-[360px] rounded-2xl border-4 border-[#2b3440] shadow-xl overflow-hidden select-none">
+
+      <!-- Reward Drop Pill (Top-Center of Battle Arena, wraps text, fades after 5s) -->
+      <div id="reward-drop-badge" class="hidden opacity-0 transition-opacity duration-500 pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-30 w-max max-w-[92%] sm:max-w-[85%] bg-sky-600/95 border-2 border-[#2b3440] text-white px-3.5 py-1.5 rounded-2xl text-[11px] sm:text-xs font-extrabold shadow-lg text-center whitespace-normal break-words leading-snug">
+        🎁 Found ...
+      </div>
+
+      <!-- Streak Pill (safely positioned below enemy status box) -->
+      <div id="streak-badge" class="hidden opacity-0 transition-opacity duration-700 pointer-events-none absolute top-[78px] sm:top-[88px] left-2.5 sm:left-6 z-20 bg-amber-400 border-2 border-[#2b3440] text-[#2b1f00] px-2.5 sm:px-3 py-1 rounded-full font-pixel text-[9px] sm:text-[10px] shadow">
+        🔥 <span id="streak-count">0</span>x STREAK
+      </div>
+
+      <!-- Enemy Status Box (Top-Left/Center pointing to Wild Pokémon) -->
+      <div class="status-box absolute top-4 left-3 sm:left-6 w-[54%] sm:w-[270px] p-2.5 sm:p-3 z-10">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <div class="flex items-center gap-1 min-w-0">
+            <span id="enemy-name" class="font-pixel text-[10px] sm:text-xs text-[#2b3440] truncate">RATTATA</span>
+            <span id="enemy-shiny-badge" class="hidden shrink-0 text-[10px] font-extrabold text-amber-600 bg-amber-100 border border-amber-400 px-1 rounded" title="Shiny Pokémon">✨</span>
+          </div>
+          <span id="enemy-level" class="font-pixel text-[9px] sm:text-[10px] text-[#4b5563] whitespace-nowrap">Lv.4</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="font-pixel text-[8px] text-amber-600 bg-amber-100 px-1 py-0.5 rounded border border-amber-300">HP</span>
+          <div class="hp-track flex-1">
+            <div id="enemy-hp-bar" class="hp-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Wild Opponent Platform & Sprite -->
+      <div class="turf-platform absolute top-[84px] sm:top-[114px] right-4 sm:right-10 w-40 h-14 sm:w-52 sm:h-16"></div>
+      <!-- Wild Opponent Matchup Badge -->
+      <div id="enemy-matchup-tag" class="hidden absolute top-[122px] sm:top-[160px] right-4 sm:right-10 w-40 sm:w-52 flex justify-center z-20 pointer-events-none"></div>
+      <div class="absolute -top-[8px] right-4 sm:right-12 flex items-end justify-center gap-1 z-10">
+        <img id="gym-leader-sprite" src="" alt="Trainer" class="hidden pixelated w-[100px] h-[100px] sm:w-[120px] sm:h-[120px] object-contain drop-shadow-md -mr-2" onerror="this.classList.add('hidden')" />
+        <div class="relative w-[140px] h-[140px] sm:w-[180px] sm:h-[180px] flex items-end justify-center">
+          <img id="enemy-sprite" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/19.png" alt="Wild Pokémon" class="pixelated w-full h-full object-contain anim-float drop-shadow-md" />
+          <!-- Shiny Twirling Sparkle Burst Layer (Enemy) -->
+          <div id="enemy-shiny-burst" class="hidden pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+            <div class="shiny-sparkle-ring relative w-28 h-28 sm:w-36 sm:h-36">
+              <svg viewBox="0 0 24 24" class="shiny-star-node absolute -top-2 left-1/2 -translate-x-1/2 w-6 h-6 text-yellow-300"><path fill="currentColor" d="M12 1l2.8 7.2L22 11l-7.2 2.8L12 21l-2.8-7.2L2 11l7.2-2.8z"/></svg>
+              <svg viewBox="0 0 24 24" class="shiny-star-node absolute -bottom-2 left-1/2 -translate-x-1/2 w-6 h-6 text-amber-200" style="animation-delay:0.15s"><path fill="currentColor" d="M12 1l2.8 7.2L22 11l-7.2 2.8L12 21l-2.8-7.2L2 11l7.2-2.8z"/></svg>
+              <svg viewBox="0 0 24 24" class="shiny-star-node absolute top-1/2 -left-2 -translate-y-1/2 w-5 h-5 text-white" style="animation-delay:0.25s"><path fill="currentColor" d="M12 1l2.8 7.2L22 11l-7.2 2.8L12 21l-2.8-7.2L2 11l7.2-2.8z"/></svg>
+              <svg viewBox="0 0 24 24" class="shiny-star-node absolute top-1/2 -right-2 -translate-y-1/2 w-5 h-5 text-yellow-200" style="animation-delay:0.1s"><path fill="currentColor" d="M12 1l2.8 7.2L22 11l-7.2 2.8L12 21l-2.8-7.2L2 11l7.2-2.8z"/></svg>
+              <svg viewBox="0 0 24 24" class="shiny-star-node absolute top-3 left-3 w-4 h-4 text-sky-200" style="animation-delay:0.2s"><path fill="currentColor" d="M12 1l2.8 7.2L22 11l-7.2 2.8L12 21l-2.8-7.2L2 11l7.2-2.8z"/></svg>
+              <svg viewBox="0 0 24 24" class="shiny-star-node absolute bottom-3 right-3 w-4 h-4 text-yellow-300" style="animation-delay:0.3s"><path fill="currentColor" d="M12 1l2.8 7.2L22 11l-7.2 2.8L12 21l-2.8-7.2L2 11l7.2-2.8z"/></svg>
+            </div>
+          </div>
+          <!-- Poké Ball Animation Layer -->
+          <div id="pokeball-anim" class="hidden absolute bottom-2 left-1/2 -translate-x-1/2 w-10 h-10 z-30">
+            <img id="pokeball-anim-img" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/poke-ball.png" alt="Poké Ball" class="pixelated w-full h-full object-contain drop-shadow-lg" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Attack Flash / Spark Burst -->
+      <div id="attack-burst" class="hidden absolute top-[25px] right-14 sm:right-24 text-5xl z-20 pointer-events-none">💥</div>
+
+      <!-- Player Partner Platform & Sprite -->
+      <div class="turf-platform absolute bottom-[42px] sm:bottom-8 left-3 sm:left-8 w-44 h-14 sm:w-60 sm:h-16"></div>
+      <!-- Player Partner Matchup Badge -->
+      <div id="player-matchup-tag" class="hidden absolute bottom-[32px] sm:bottom-[26px] left-3 sm:left-8 w-44 sm:w-60 flex justify-center z-20 pointer-events-none"></div>
+      <div class="absolute bottom-9 left-3 sm:left-10 w-[160px] h-[160px] sm:w-[200px] sm:h-[200px] flex items-end justify-center z-10">
+        <img id="player-sprite" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/back/4.png" alt="Partner Pokémon" class="pixelated w-full h-full object-contain anim-float drop-shadow-md" />
+        <!-- Shiny Twirling Sparkle Burst Layer (Partner) -->
+        <div id="player-shiny-burst" class="hidden pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+          <div class="shiny-sparkle-ring relative w-32 h-32 sm:w-40 sm:h-40">
+            <svg viewBox="0 0 24 24" class="shiny-star-node absolute -top-2 left-1/2 -translate-x-1/2 w-6 h-6 text-yellow-300"><path fill="currentColor" d="M12 1l2.8 7.2L22 11l-7.2 2.8L12 21l-2.8-7.2L2 11l7.2-2.8z"/></svg>
+            <svg viewBox="0 0 24 24" class="shiny-star-node absolute -bottom-2 left-1/2 -translate-x-1/2 w-6 h-6 text-amber-200" style="animation-delay:0.15s"><path fill="currentColor" d="M12 1l2.8 7.2L22 11l-7.2 2.8L12 21l-2.8-7.2L2 11l7.2-2.8z"/></svg>
+            <svg viewBox="0 0 24 24" class="shiny-star-node absolute top-1/2 -left-2 -translate-y-1/2 w-5 h-5 text-white" style="animation-delay:0.25s"><path fill="currentColor" d="M12 1l2.8 7.2L22 11l-7.2 2.8L12 21l-2.8-7.2L2 11l7.2-2.8z"/></svg>
+            <svg viewBox="0 0 24 24" class="shiny-star-node absolute top-1/2 -right-2 -translate-y-1/2 w-5 h-5 text-yellow-200" style="animation-delay:0.1s"><path fill="currentColor" d="M12 1l2.8 7.2L22 11l-7.2 2.8L12 21l-2.8-7.2L2 11l7.2-2.8z"/></svg>
+            <svg viewBox="0 0 24 24" class="shiny-star-node absolute top-3 left-3 w-4 h-4 text-sky-200" style="animation-delay:0.2s"><path fill="currentColor" d="M12 1l2.8 7.2L22 11l-7.2 2.8L12 21l-2.8-7.2L2 11l7.2-2.8z"/></svg>
+            <svg viewBox="0 0 24 24" class="shiny-star-node absolute bottom-3 right-3 w-4 h-4 text-yellow-300" style="animation-delay:0.3s"><path fill="currentColor" d="M12 1l2.8 7.2L22 11l-7.2 2.8L12 21l-2.8-7.2L2 11l7.2-2.8z"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Player Status Box (Bottom-Right) -->
+      <div class="status-box absolute bottom-4 right-3 sm:right-6 w-[56%] sm:w-[290px] p-2.5 sm:p-3 z-10">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <div class="flex items-center gap-1 min-w-0">
+            <span id="player-name" class="font-pixel text-[10px] sm:text-xs text-[#2b3440] truncate">CHARMANDER</span>
+            <span id="player-shiny-badge" class="hidden shrink-0 text-[10px] font-extrabold text-amber-600 bg-amber-100 border border-amber-400 px-1 rounded" title="Shiny Pokémon">✨</span>
+          </div>
+          <span id="player-level" class="font-pixel text-[9px] sm:text-[10px] text-[#4b5563] whitespace-nowrap">Lv.5</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="font-pixel text-[8px] text-amber-600 bg-amber-100 px-1 py-0.5 rounded border border-amber-300">HP</span>
+          <div class="hp-track flex-1">
+            <div id="player-hp-bar" class="hp-fill"></div>
+          </div>
+        </div>
+        <div class="flex items-center justify-between mt-1">
+          <span class="text-[10px] font-bold text-sky-700 tracking-wide">EXP</span>
+          <span id="player-hp-text" class="font-pixel text-[9px] text-[#2b3440]">20/20</span>
+        </div>
+        <div class="exp-track mt-0.5">
+          <div id="player-exp-bar" class="exp-fill" style="width: 0%;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LOWER ARENA: CLASSIC RPG COMMAND & MATH DECK -->
+    <section class="rpg-box w-full p-3 sm:p-4 grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4">
+
+      <!-- Left Side: Prompt, Math Story/Equation & Hint Button -->
+      <div class="md:col-span-7 flex flex-col gap-2">
+        <div class="flex items-start justify-between gap-2">
+          <p id="narration-text" class="text-sm sm:text-base font-bold text-[#2b3440] leading-snug">
+            Wild Rattata appeared! Solve to attack!
+          </p>
+          <button id="btn-toggle-helper" class="shrink-0 text-xs font-bold px-3 py-1.5 rounded-xl bg-amber-300 hover:bg-amber-200 text-[#2b1f00] border-2 border-[#2b3440] shadow-[0_2px_0_#2b3440] active:translate-y-0.5 transition cursor-pointer flex items-center gap-1">
+            <span>💡</span>
+            <span>Hint</span>
+          </button>
+        </div>
+
+        <!-- Question Card inside the RPG frame -->
+        <div id="question-card" class="bg-white border-2 border-[#c8c0ac] rounded-xl p-3 sm:p-4 shadow-inner flex-1 flex flex-col justify-center">
+          <div id="question-tag" class="inline-block w-fit text-[10px] uppercase tracking-wider font-extrabold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 mb-1.5">
+            Joining
+          </div>
+          <p id="question-text" class="text-base sm:text-xl font-bold text-[#1f2933] leading-snug">
+            Loading battle math...
+          </p>
+        </div>
+
+        <!-- Ready-to-Catch Banner (Replaces Question Card during Catch Phase) -->
+        <div id="catch-ready-card" class="hidden bg-amber-50 border-2 border-amber-400 rounded-xl p-3 sm:p-4 shadow-inner flex-1 flex items-center gap-3">
+          <img id="catch-selected-ball-img" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/poke-ball.png" alt="Selected Poké Ball" class="pixelated w-12 h-12 object-contain shrink-0 drop-shadow" />
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span id="catch-selected-ball-name" class="text-sm sm:text-base font-extrabold text-[#2b3440]">Poké Ball</span>
+              <span id="catch-selected-ball-rate" class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">1× Catch</span>
+            </div>
+            <p id="catch-selected-ball-desc" class="text-xs font-semibold text-slate-600 mt-0.5 leading-snug">
+              Standard wild encounters; baseline catch rate.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Side: 4-Move Attack Grid OR Number Pad OR Catch/Change Ball/Skip Actions -->
+      <div class="md:col-span-5 flex flex-col justify-between gap-2">
+
+        <!-- Catch / Change Ball / Skip CTA (appears when wild opponent HP is low/red) -->
+        <div id="catch-action-row" class="hidden w-full flex flex-col gap-2">
+          <button id="btn-throw-ball" class="w-full py-3.5 px-3 rounded-xl border-4 border-[#2b3440] bg-gradient-to-b from-red-500 to-red-600 hover:from-red-400 hover:to-red-500 text-white font-pixel text-xs shadow-md cursor-pointer flex items-center justify-center gap-2">
+            <img id="catch-btn-ball-img" src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/poke-ball.png" alt="Ball" class="pixelated w-6 h-6 object-contain shrink-0" />
+            <span id="catch-btn-label">CATCH!</span>
+          </button>
+          <div class="flex gap-2">
+            <button id="btn-change-ball" class="flex-[1.5] py-2.5 px-2.5 rounded-xl border-3 border-[#2b3440] bg-amber-300 hover:bg-amber-200 text-[#2b1f00] font-bold text-xs shadow cursor-pointer flex items-center justify-center gap-1.5">
+              <span>🔄</span>
+              <span>Change Poké Ball</span>
+            </button>
+            <button id="btn-skip-catch" class="flex-1 py-2.5 px-2.5 rounded-xl border-3 border-[#2b3440] bg-slate-200 hover:bg-slate-300 text-[#2b3440] font-pixel text-[10px] shadow cursor-pointer flex items-center justify-center">
+              SKIP
+            </button>
+          </div>
+        </div>
+
+        <!-- Classic 4-Move Grid -->
+        <div id="moves-grid" class="grid grid-cols-2 gap-2.5 flex-1"></div>
+
+        <!-- Optional Number Pad Mode -->
+        <div id="numpad-container" class="hidden flex-col gap-2">
+          <div class="flex items-center gap-2">
+            <div id="numpad-display" class="flex-1 bg-white border-3 border-[#2b3440] rounded-lg px-3 py-2 font-pixel text-base text-center text-[#2b3440] min-h-[44px]">?</div>
+            <button id="numpad-submit" class="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white font-pixel text-[10px] rounded-lg border-3 border-[#2b3440] cursor-pointer">GO!</button>
+          </div>
+          <div id="numpad-keys" class="grid grid-cols-5 gap-1.5"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ================= MODALS ================= -->
+
+  <!-- HINT POP-UP MODAL -->
+  <div id="modal-hint" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4">
+    <div class="hint-card w-full max-w-lg p-4 sm:p-6 text-white anim-pop max-h-[94vh] overflow-y-auto flex flex-col gap-3.5">
+
+      <!-- Top Header: Question at Top + Replay + Close Icon -->
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-start gap-2.5 min-w-0">
+          <span class="text-2xl sm:text-3xl leading-none shrink-0 mt-0.5">💡</span>
+          <div class="min-w-0">
+            <h2 id="hint-modal-question" class="text-xl sm:text-2xl font-extrabold text-[#facc15] leading-tight break-words">
+              9 + 5 = ?
+            </h2>
+            <p id="hint-modal-story-sub" class="hidden text-xs text-slate-300 mt-1 leading-snug"></p>
+            <div id="hint-tried-badge" class="hidden mt-1.5 inline-block px-3 py-0.5 rounded-full bg-[#3b2718] border border-[#925829] text-[#fbbf24] text-xs font-bold">
+              You tried 5:35
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-hint-replay" title="Replay Animation" class="w-10 h-10 rounded-xl bg-[#243249] hover:bg-[#314463] border border-[#3a4f70] text-slate-200 flex items-center justify-center text-lg font-bold transition cursor-pointer active:scale-95">
+            ↻
+          </button>
+          <button id="btn-hint-close" title="Close Hint" class="w-10 h-10 rounded-xl bg-[#243249] hover:bg-rose-500/80 border border-[#3a4f70] text-slate-200 hover:text-white flex items-center justify-center text-base font-bold transition cursor-pointer active:scale-95">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <!-- Hint Guidance Line -->
+      <p id="hint-modal-instruction" class="text-center text-sm sm:text-base font-semibold text-slate-200 leading-snug px-1">
+        Start at 9 and hop forward 5 times!
+      </p>
+
+      <!-- Three-Method Segmented Switcher (Shown when applicable for arithmetic problems) -->
+      <div id="hint-method-tabs" class="hint-tab-bar grid grid-cols-3 gap-1">
+        <button data-method="numberline" class="hint-tab-btn py-2 px-2 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+          <span>📏</span>
+          <span>Number Line</span>
+        </button>
+        <button id="hint-tab-middle" data-method="tenframe" class="hint-tab-btn active py-2 px-2 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+          <span>🟦</span>
+          <span>Ten Frame</span>
+        </button>
+        <button data-method="stacked" class="hint-tab-btn py-2 px-2 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+          <span>📝</span>
+          <span>Stacked</span>
+        </button>
+      </div>
+
+      <!-- Visual Illustration Stage with Simple Step-by-Step Animations -->
+      <div id="hint-visual-stage" class="hint-stage-box p-4 sm:p-5 flex flex-col items-center justify-center min-h-[210px] gap-3">
+        <!-- Dynamically populated by renderHintVisual() -->
+      </div>
+
+      <!-- Green Revealed Answer Box (Shown when player clicks "Show Answer") -->
+      <div id="hint-answer-box" class="hidden rounded-2xl bg-[#103829] border-2 border-[#22c55e] px-4 py-3 text-center anim-pop">
+        <div class="text-base sm:text-lg font-extrabold text-[#4ade80] tracking-wide">
+          ANSWER: <span id="hint-answer-value" class="text-white">5:30</span>
+        </div>
+        <div class="text-xs sm:text-sm font-semibold text-emerald-100 mt-0.5">
+          Now enter it in battle to attack!
+        </div>
+      </div>
+
+      <!-- Encouragement Callout Banner (Hidden once Show Answer button appears on 2nd mistake) -->
+      <div id="hint-encourage-banner" class="rounded-xl bg-[#132945] border border-[#2563eb]/60 px-3.5 py-2.5 text-center">
+        <p class="text-xs sm:text-sm font-bold text-sky-100">
+          💪 Give it one try first! Use the picture above to help you solve it.
+        </p>
+      </div>
+
+      <!-- Bottom Action Buttons Row -->
+      <div class="flex items-center gap-2.5">
+        <button id="btn-hint-show-answer" class="hidden flex-1 py-3.5 px-3 rounded-2xl bg-[#2a374a] hover:bg-[#36465e] active:translate-y-0.5 border-2 border-[#ca8a04] text-[#facc15] font-extrabold text-sm sm:text-base transition cursor-pointer flex items-center justify-center gap-1.5">
+          <span>💡</span>
+          <span>Show Answer</span>
+        </button>
+        <button id="btn-hint-ready" class="flex-1 py-3.5 px-4 rounded-2xl bg-[#16a34a] hover:bg-[#22c55e] active:translate-y-0.5 border-2 border-[#4ade80] text-white font-extrabold text-base sm:text-lg shadow-[0_4px_0_#0f5c2b] transition cursor-pointer flex items-center justify-center gap-2">
+          <span id="btn-hint-ready-label">I'm Ready to Try!</span>
+          <span>⚡</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Welcome / Onboarding Wizard -->
+  <div id="modal-welcome" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-3">
+    <div class="rpg-box w-full max-w-xl p-5 sm:p-6 max-h-[92vh] overflow-y-auto">
+      <!-- Step 1: Name & Starter -->
+      <div id="welcome-step-1">
+        <h1 class="font-pixel text-sm sm:text-base text-[#2b3440] mb-2">POKÉMON MATH BATTLE</h1>
+        <p class="text-sm font-semibold text-slate-600 mb-4">Choose your trainer name and starter partner to begin your journey!</p>
+
+        <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Trainer Name</label>
+        <input id="welcome-name-input" type="text" maxlength="14" placeholder="e.g., Ash, Maya, Leo" class="w-full px-3 py-2 rounded-lg border-2 border-[#2b3440] bg-white font-bold mb-4 focus:outline-none focus:ring-2 focus:ring-sky-400" />
+
+        <label class="block text-xs font-bold uppercase text-slate-600 mb-2">Pick Your Starter Partner</label>
+        <div id="starter-grid" class="grid grid-cols-3 sm:grid-cols-5 gap-2 mb-5"></div>
+
+        <div class="flex flex-col sm:flex-row gap-2">
+          <button id="btn-start-grade1" class="flex-1 py-2.5 px-3 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl border-2 border-[#2b3440] cursor-pointer">Grade 1 (Within 10)</button>
+          <button id="btn-start-grade2" class="flex-1 py-2.5 px-3 bg-sky-500 hover:bg-sky-600 text-white font-bold rounded-xl border-2 border-[#2b3440] cursor-pointer">Grade 2 (Within 20)</button>
+          <button id="btn-start-skillcheck" class="flex-1 py-2.5 px-3 bg-amber-400 hover:bg-amber-300 text-[#2b1f00] font-bold rounded-xl border-2 border-[#2b3440] cursor-pointer">30s Skill Check</button>
+        </div>
+      </div>
+
+      <!-- Step 2: 5-Question Skill Check -->
+      <div id="welcome-step-2" class="hidden">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="font-pixel text-xs text-[#2b3440]">SKILL CHECK</h2>
+          <span id="sc-progress" class="text-xs font-bold text-sky-700 bg-sky-100 px-2 py-0.5 rounded">Question 1 of 5</span>
+        </div>
+        <p class="text-xs font-semibold text-slate-500 mb-3">Take your time! There is no timer.</p>
+        <div class="bg-white border-2 border-[#2b3440] rounded-xl p-4 mb-4">
+          <p id="sc-question" class="text-lg font-bold text-center text-[#1f2933]"></p>
+        </div>
+        <div id="sc-choices" class="grid grid-cols-2 gap-2.5"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Region Champion Victory Modal -->
+  <div id="modal-region-clear" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+    <div class="rpg-box w-full max-w-md p-6 text-center anim-pop">
+      <div id="region-clear-icon" class="text-5xl mb-2">🏆</div>
+      <h2 id="region-clear-title" class="font-pixel text-xs sm:text-sm text-amber-600 mb-3">CHAMPION DEFEATED!</h2>
+      <p id="region-clear-text" class="text-base font-bold text-[#2b3440] mb-5 leading-relaxed">
+        The guard blocking Cerulean Cave steps aside. Do you venture forward?
+      </p>
+      <div id="region-clear-kanto-choices" class="flex flex-col sm:flex-row gap-3">
+        <button id="btn-region-go-johto" class="flex-1 py-3 px-3 bg-sky-500 hover:bg-sky-600 text-white font-bold text-sm rounded-xl border-2 border-[#2b3440] shadow-[0_3px_0_#2b3440] active:translate-y-0.5 transition cursor-pointer">
+          Continue to Johto
+        </button>
+        <button id="btn-region-enter-cave" class="flex-1 py-3 px-3 bg-purple-600 hover:bg-purple-500 text-white font-bold text-sm rounded-xl border-2 border-[#2b3440] shadow-[0_3px_0_#2b3440] active:translate-y-0.5 transition cursor-pointer">
+          Enter the cave
+        </button>
+      </div>
+      <button id="btn-region-clear-ok" class="hidden w-full py-3 bg-emerald-500 hover:bg-emerald-600 text-white font-pixel text-xs rounded-xl border-2 border-[#2b3440] cursor-pointer">
+        ONWARD!
+      </button>
+    </div>
+  </div>
+
+  <!-- Gym Approach Modal -->
+  <div id="modal-gym-approach" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+    <div class="rpg-box w-full max-w-md p-5 sm:p-6 text-center anim-pop">
+      <div class="mb-2 flex items-center justify-center">
+        <span id="gym-approach-type-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border-2 border-[#2b3440] shadow-[0_2px_0_#2b3440] font-pixel text-[10px] tracking-wider uppercase text-white bg-[#B6A136]">
+          ROCK
+        </span>
+      </div>
+      <h2 id="gym-approach-title" class="font-pixel text-sm sm:text-base text-[#2b3440] mb-3 leading-snug">
+        Pewter City Gym
+      </h2>
+      <div id="gym-approach-stage" class="w-full h-[215px] sm:h-[245px] mx-auto rounded-xl border-3 border-[#2b3440] bg-gradient-to-b from-slate-700 via-slate-800 to-slate-900 overflow-hidden mb-3 px-[10px] pt-4 pb-2.5 flex items-end justify-center shadow-inner relative">
+        <!-- City Backdrop Image (falls back to type gradient if unavailable) -->
+        <img id="gym-approach-bg-img" src="" alt="" class="hidden absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none" />
+        <!-- Subtle Ground Horizon Line & Contrast Scrim -->
+        <div id="gym-approach-scrim" class="hidden absolute inset-0 bg-gradient-to-t from-black/55 via-black/15 to-transparent pointer-events-none"></div>
+        <div class="absolute inset-x-0 bottom-0 h-8 bg-black/25 border-t border-white/15 pointer-events-none"></div>
+        <!-- Fallback Icon if Leader Sprite Fails -->
+        <div id="gym-approach-fallback" class="hidden flex-col items-center justify-center p-2 text-white z-20 mb-2">
+          <span id="gym-approach-fallback-icon" class="text-4xl mb-1">🏟️</span>
+          <span id="gym-approach-fallback-name" class="font-pixel text-[10px] text-amber-300">GYM LEADER</span>
+        </div>
+        <!-- Unified Group Lineup: Gym Leader in Middle Amongst Scaled Pokémon Team -->
+        <div id="gym-approach-lineup" class="w-full h-full px-[10px] flex items-end justify-center overflow-visible relative z-10"></div>
+      </div>
+      <p id="gym-approach-msg" class="text-sm sm:text-base font-bold text-[#2b3440] mb-5 leading-snug">
+        Are you ready to battle Brock?
+      </p>
+      <div id="gym-approach-actions" class="flex gap-3">
+        <button id="btn-gym-not-ready" class="flex-1 py-3 px-3 bg-slate-200 hover:bg-slate-300 text-[#2b3440] font-bold text-sm sm:text-base rounded-xl border-2 border-[#2b3440] shadow-[0_3px_0_#2b3440] active:translate-y-0.5 transition cursor-pointer">
+          Not ready
+        </button>
+        <button id="btn-gym-lets-go" class="flex-1 py-3 px-3 bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-sm sm:text-base rounded-xl border-2 border-[#2b3440] shadow-[0_3px_0_#2b3440] active:translate-y-0.5 transition cursor-pointer">
+          Let's go
+        </button>
+      </div>
+      <div id="gym-victory-actions" class="hidden">
+        <button id="btn-gym-badge-continue" class="w-full py-3 px-4 bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-sm sm:text-base rounded-xl border-2 border-[#2b3440] shadow-[0_3px_0_#2b3440] active:translate-y-0.5 transition cursor-pointer">
+          Continue
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Evolution Modal -->
+  <div id="modal-evolution" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+    <div class="rpg-box w-full max-w-sm p-6 text-center anim-pop">
+      <h2 class="font-pixel text-xs text-amber-600 mb-2">WHAT?</h2>
+      <p id="evo-text" class="text-base font-bold text-[#2b3440] mb-4">Charmander is evolving!</p>
+      <div class="w-32 h-32 mx-auto bg-amber-100 border-4 border-amber-400 rounded-full flex items-center justify-center mb-4">
+        <img id="evo-sprite" src="" alt="Evolving Pokémon" class="pixelated w-24 h-24 object-contain" />
+      </div>
+      <button id="btn-evo-continue" class="w-full py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white font-pixel text-xs rounded-xl border-2 border-[#2b3440] cursor-pointer">AWESOME!</button>
+    </div>
+  </div>
+
+  <!-- Eeveelution Choice Modal -->
+  <div id="modal-eeveelution" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-3 sm:p-4">
+    <div class="rpg-box w-full max-w-lg p-4 sm:p-6 text-center anim-pop max-h-[92vh] overflow-y-auto">
+      <h2 class="font-pixel text-xs text-amber-600 mb-1.5">WHAT?</h2>
+      <p id="eevee-evo-text" class="text-sm sm:text-base font-bold text-[#2b3440] mb-3">
+        Eevee is ready to evolve! Choose which Eeveelution you want:
+      </p>
+      <div id="eeveelution-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-3"></div>
+    </div>
+  </div>
+
+  <!-- Nickname Modal -->
+  <div id="modal-nickname" class="hidden fixed inset-0 z-[60] bg-black/85 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-[#111827] border-2 border-[#2a364d] rounded-2xl shadow-2xl p-5 sm:p-6 text-center text-slate-100 anim-pop">
+      <h3 class="font-pixel text-xs text-white tracking-wider mb-3">GIVE A NICKNAME?</h3>
+      <div class="w-24 h-24 mx-auto bg-[#1a2333] border border-[#2b3952] rounded-2xl flex items-center justify-center mb-3 shadow-inner">
+        <img id="nick-sprite" src="" alt="Pokémon" class="pixelated w-20 h-20 object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.6)]" />
+      </div>
+      <p id="nick-species-label" class="text-xs font-bold text-slate-400 mb-3">Species: Rattata</p>
+      <input id="nick-input" type="text" maxlength="12" placeholder="Optional nickname" class="w-full px-3.5 py-2.5 rounded-xl border border-[#334155] bg-[#182234] text-white placeholder-slate-400 font-bold text-center mb-4 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-amber-400" />
+      <div class="flex gap-2.5">
+        <button id="btn-nick-skip" class="flex-1 py-2.5 px-3 bg-[#1e293b] hover:bg-[#334155] border border-[#334155] text-slate-200 font-extrabold text-xs sm:text-sm rounded-xl transition cursor-pointer">Keep Name</button>
+        <button id="btn-nick-save" class="flex-1 py-2.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm rounded-xl shadow transition cursor-pointer">Save Name</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Profile Switcher Modal -->
+  <div id="modal-profiles" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-3">
+    <div class="rpg-box w-full max-w-md p-4 sm:p-5">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="font-pixel text-xs text-[#2b3440]">KID PROFILES</h3>
+        <button class="modal-close text-lg font-bold cursor-pointer" data-target="modal-profiles">✕</button>
+      </div>
+      <div id="profiles-list" class="flex flex-col gap-2 mb-4 max-h-60 overflow-y-auto"></div>
+      <button id="btn-new-profile" class="w-full py-2.5 bg-sky-500 hover:bg-sky-600 text-white font-bold rounded-xl border-2 border-[#2b3440] cursor-pointer">+ Add New Kid Profile</button>
+    </div>
+  </div>
+
+  <!-- Pokédex Modal -->
+  <div id="modal-pokedex" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4">
+    <div class="w-full max-w-3xl bg-[#111827] border-2 border-[#2a364d] rounded-2xl shadow-2xl p-4 sm:p-6 max-h-[92vh] overflow-y-auto text-slate-100">
+
+      <!-- View 1: Pokédex Progress & Caught Pokémon Grid -->
+      <div id="pokedex-grid-view" class="flex flex-col gap-4">
+        <div class="flex items-center justify-between">
+          <h3 class="font-pixel text-xs sm:text-sm text-white tracking-wider">POKÉDEX</h3>
+          <button class="modal-close w-9 h-9 rounded-full bg-[#1e293b] hover:bg-[#334155] border border-[#334155] text-slate-300 hover:text-white flex items-center justify-center text-base font-bold transition cursor-pointer" data-target="modal-pokedex">✕</button>
+        </div>
+
+        <!-- Pokédex Progress Card -->
+        <div id="pokedex-progress-wrap" class="bg-[#182234] border border-[#2b3952] rounded-2xl p-4 sm:p-5">
+          <div class="text-[11px] font-extrabold uppercase tracking-widest text-slate-400 mb-1">POKEDEX PROGRESS</div>
+          <div class="flex items-baseline justify-between mb-3">
+            <div class="flex items-baseline gap-1.5">
+              <span id="pokedex-progress-caught" class="text-2xl sm:text-3xl font-extrabold text-white">1</span>
+              <span id="pokedex-progress-total" class="text-base sm:text-lg font-bold text-slate-400">/ 58</span>
+            </div>
+            <span id="pokedex-progress-pct" class="text-2xl sm:text-3xl font-extrabold text-[#f59e0b]">2%</span>
+          </div>
+          <div class="w-full h-2.5 bg-[#0f172a] rounded-full overflow-hidden">
+            <div id="pokedex-progress-bar" class="h-full bg-gradient-to-r from-[#f59e0b] to-[#fbbf24] rounded-full transition-all duration-300" style="width: 2%;"></div>
+          </div>
+        </div>
+
+        <!-- Section Divider: CAUGHT POKÉMON -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mt-1">
+          <div class="flex items-center gap-2.5 flex-1 min-w-[140px]">
+            <div class="h-[1.5px] w-4 bg-[#2c3a52]"></div>
+            <span class="text-xs font-extrabold uppercase tracking-[0.16em] text-slate-300 whitespace-nowrap">CAUGHT POKÉMON</span>
+            <div class="h-[1.5px] flex-1 bg-[#2c3a52]"></div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <select id="pokedex-sort-select" aria-label="Sort Pokédex" class="px-2.5 py-1.5 rounded-xl bg-[#182234] border border-[#2b3952] text-xs font-bold text-slate-200 focus:outline-none focus:border-sky-400 cursor-pointer">
+              <option value="recent">Sort: Recent</option>
+              <option value="dex">Sort: Pokédex #</option>
+              <option value="level">Sort: Level</option>
+              <option value="name">Sort: Name (A–Z)</option>
+            </select>
+            <button id="btn-pokedex-select-mode" type="button" class="px-3 py-1.5 rounded-xl bg-[#1e293b] hover:bg-[#334155] border border-[#334155] text-xs font-extrabold text-amber-300 transition cursor-pointer">
+              Select
+            </button>
+          </div>
+        </div>
+
+        <!-- Multi-Select Action Bar -->
+        <div id="pokedex-multiselect-bar" class="hidden flex items-center justify-between gap-2 bg-[#1a2333] border border-rose-500/50 rounded-xl px-3.5 py-2.5">
+          <span id="pokedex-selected-count" class="text-xs sm:text-sm font-extrabold text-slate-200">0 selected</span>
+          <div class="flex items-center gap-2">
+            <button id="btn-pokedex-cancel-select" type="button" class="px-3 py-1.5 rounded-lg bg-[#243249] hover:bg-[#334155] text-xs font-bold text-slate-200 cursor-pointer">
+              Cancel
+            </button>
+            <button id="btn-pokedex-release-selected" type="button" disabled class="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-xs font-extrabold text-white shadow transition cursor-pointer">
+              Release Selected
+            </button>
+          </div>
+        </div>
+
+        <!-- Clean Grid of Caught Pokémon -->
+        <div id="pokedex-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3 max-h-[54vh] overflow-y-auto pr-0.5"></div>
+      </div>
+
+      <!-- View 2: Detailed Pokédex Entry -->
+      <div id="pokedex-detail-view" class="hidden flex-col gap-4">
+        <div class="relative flex items-center justify-between">
+          <button id="btn-pokedex-back" class="px-3 py-1.5 rounded-xl bg-[#1e293b] hover:bg-[#334155] border border-[#334155] text-xs font-bold text-slate-200 cursor-pointer flex items-center gap-1.5">
+            <span>←</span>
+            <span>Back</span>
+          </button>
+
+          <div class="text-center">
+            <div class="flex items-center justify-center gap-2">
+              <h4 id="pdx-detail-name" class="text-xl sm:text-2xl font-extrabold text-white leading-tight">Charmander</h4>
+              <button id="btn-pokedex-detail-rename" title="Rename Pokémon" class="px-2 py-0.5 rounded-lg bg-[#1e293b] hover:bg-[#334155] border border-[#334155] text-[11px] font-bold text-amber-300 cursor-pointer">
+                ✏️
+              </button>
+            </div>
+            <div id="pdx-detail-number" class="text-xs sm:text-sm font-bold text-slate-400">#004</div>
+            <p id="pdx-detail-species-sub" class="hidden text-[11px] font-semibold text-slate-400">Species: Charmander</p>
+          </div>
+
+          <button class="modal-close w-9 h-9 rounded-full bg-[#1e293b] hover:bg-[#334155] border border-[#334155] text-slate-300 hover:text-white flex items-center justify-center text-base font-bold transition cursor-pointer" data-target="modal-pokedex">✕</button>
+        </div>
+
+        <div class="h-[1px] w-full bg-[#243044]"></div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div class="md:col-span-6 flex flex-col items-center gap-3">
+            <div class="flex flex-col items-center">
+              <span id="pdx-detail-shiny-tag" class="hidden mb-1 px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400 text-amber-300 text-[11px] font-extrabold tracking-wide shadow">✨ Shiny</span>
+              <div class="relative w-36 h-36 sm:w-40 sm:h-40 flex items-center justify-center">
+                <img id="pdx-detail-sprite" src="" alt="Pokémon" class="pixelated w-32 h-32 sm:w-36 sm:h-36 object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.65)]" />
+                <span id="pdx-detail-partner-star" class="hidden absolute top-1 left-1 text-xs bg-amber-400 text-[#1f1600] px-2 py-0.5 rounded-full font-extrabold shadow">★ Partner</span>
+              </div>
+            </div>
+
+            <div id="pdx-detail-types" class="flex flex-wrap items-center justify-center gap-2"></div>
+
+            <div class="text-center">
+              <div id="pdx-detail-category" class="text-xs sm:text-sm font-semibold text-slate-300">Lizard Pokémon</div>
+              <div id="pdx-detail-rarity" class="flex items-center justify-center gap-1.5 text-xs font-bold text-emerald-400 mt-1">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span>
+                <span>Common</span>
+              </div>
+            </div>
+
+            <div class="w-full bg-[#1a2333] border border-[#2b3952] rounded-xl p-3.5">
+              <p id="pdx-detail-entry" class="text-xs sm:text-sm font-medium text-slate-200 leading-relaxed"></p>
+            </div>
+
+            <div class="w-full grid grid-cols-2 gap-3 text-center">
+              <div class="bg-[#1a2333] border border-[#2b3952] rounded-xl p-3">
+                <div class="text-[11px] font-semibold text-slate-400">Height</div>
+                <div id="pdx-detail-height" class="text-base sm:text-lg font-extrabold text-white mt-0.5">0.6 m</div>
+              </div>
+              <div class="bg-[#1a2333] border border-[#2b3952] rounded-xl p-3">
+                <div class="text-[11px] font-semibold text-slate-400">Weight</div>
+                <div id="pdx-detail-weight" class="text-base sm:text-lg font-extrabold text-white mt-0.5">8.5 kg</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="md:col-span-6 flex flex-col gap-3">
+            <div class="bg-[#1a2333] border border-[#2b3952] rounded-xl p-4">
+              <div class="text-sm font-extrabold text-white mb-3">Base Stats</div>
+              <div id="pdx-detail-basestats" class="flex flex-col gap-2.5"></div>
+            </div>
+
+            <div class="bg-[#1a2333] border border-[#2b3952] rounded-xl p-4">
+              <div class="text-sm font-extrabold text-white mb-2.5">Abilities</div>
+              <div id="pdx-detail-abilities" class="flex flex-wrap gap-2"></div>
+            </div>
+
+            <div class="bg-[#1a2333] border border-[#2b3952] rounded-xl p-4">
+              <div class="text-sm font-extrabold text-white mb-2.5">Battle Stats (In-Game)</div>
+              <div class="flex items-center justify-between text-xs sm:text-sm mb-2.5">
+                <div>
+                  <span class="text-slate-400 font-semibold">HP: </span>
+                  <span id="pdx-detail-hp" class="text-white font-extrabold text-base">23</span>
+                </div>
+                <div>
+                  <span class="text-slate-400 font-semibold">Attack: </span>
+                  <span id="pdx-detail-atk-power" class="text-white font-extrabold text-base">35</span>
+                </div>
+                <div>
+                  <span class="text-slate-400 font-semibold">Lv. </span>
+                  <span id="pdx-detail-level" class="text-amber-400 font-extrabold text-base">5</span>
+                </div>
+              </div>
+              <div id="pdx-detail-moves" class="flex flex-wrap gap-1.5"></div>
+            </div>
+          </div>
+
+          <div class="md:col-span-12 bg-[#1a2333] border border-[#2b3952] rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <div class="text-xs font-extrabold uppercase tracking-wider text-rose-400 mb-2">Weaknesses</div>
+              <div id="pdx-detail-weaknesses" class="flex flex-wrap gap-1.5"></div>
+            </div>
+            <div class="sm:border-l sm:border-[#243044] sm:pl-4">
+              <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-400 mb-2">Resistances</div>
+              <div id="pdx-detail-resistances" class="flex flex-wrap gap-1.5"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex gap-3 pt-1">
+          <button id="btn-pdx-make-partner" class="flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm shadow transition cursor-pointer">
+            Make partner
+          </button>
+          <button id="btn-pdx-release" class="flex-1 py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs sm:text-sm shadow transition cursor-pointer">
+            Release
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Items & Badges Modal -->
+  <div id="modal-items" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4">
+    <div class="w-full max-w-xl bg-[#111827] border-2 border-[#2a364d] rounded-2xl shadow-2xl p-4 sm:p-6 max-h-[92vh] overflow-y-auto text-slate-100 anim-pop">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <span class="text-xl">🎒</span>
+          <h3 class="font-pixel text-xs sm:text-sm text-white tracking-wider">ITEMS & BADGES</h3>
+        </div>
+        <button class="modal-close w-9 h-9 rounded-full bg-[#1e293b] hover:bg-[#334155] border border-[#334155] text-slate-300 hover:text-white flex items-center justify-center text-base font-bold transition cursor-pointer" data-target="modal-items">✕</button>
+      </div>
+
+      <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">Poké Balls (Catch Multipliers & Unlocks)</h4>
+      <div id="pokeballs-list" class="flex flex-col gap-2 mb-5"></div>
+
+      <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">Healing Items (Tap to heal partner)</h4>
+      <div id="items-list" class="flex flex-col gap-2 mb-5"></div>
+
+      <div id="regional-rewards-section" class="hidden mb-5">
+        <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-amber-400 mb-2">Regional Rewards</h4>
+        <div id="regional-rewards-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+      </div>
+
+      <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">Kanto Gym Badges</h4>
+      <div id="badges-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+
+      <div id="johto-badges-section" class="hidden mt-5">
+        <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-400 mb-2">Johto Gym Badges</h4>
+        <div id="johto-badges-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Change Poké Ball Modal -->
+  <div id="modal-pokeball-select" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3">
+    <div class="rpg-box w-full max-w-md p-4 sm:p-5 max-h-[90vh] overflow-y-auto anim-pop">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="font-pixel text-xs text-[#2b3440]">CHOOSE POKÉ BALL</h3>
+        <button class="modal-close text-lg font-bold cursor-pointer" data-target="modal-pokeball-select">✕</button>
+      </div>
+      <p id="ball-select-context" class="text-xs font-semibold text-slate-600 mb-3">
+        Pick a Poké Ball to see its catch multiplier against this Pokémon!
+      </p>
+      <div id="ball-select-list" class="flex flex-col gap-2"></div>
+    </div>
+  </div>
+
+  <!-- Parent Progress Modal -->
+  <div id="modal-progress" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4">
+    <div class="w-full max-w-lg bg-[#111827] border-2 border-[#2a364d] rounded-2xl shadow-2xl p-4 sm:p-6 max-h-[92vh] overflow-y-auto text-slate-100 anim-pop">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <span class="text-xl">📊</span>
+          <h3 class="font-pixel text-xs sm:text-sm text-white tracking-wider">PARENT PROGRESS</h3>
+        </div>
+        <button class="modal-close w-9 h-9 rounded-full bg-[#1e293b] hover:bg-[#334155] border border-[#334155] text-slate-300 hover:text-white flex items-center justify-center text-base font-bold transition cursor-pointer" data-target="modal-progress">✕</button>
+      </div>
+      <div id="progress-summary" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-5 text-center"></div>
+      <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">Operation Structures</h4>
+      <div id="progress-concepts" class="flex flex-col gap-2 mb-5"></div>
+      <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">Mental Math Strategies</h4>
+      <div id="progress-strategies" class="flex flex-col gap-2"></div>
+    </div>
+  </div>
+
+  <!-- Parent Settings Modal -->
+  <div id="modal-settings" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4">
+    <div class="w-full max-w-lg bg-[#111827] border-2 border-[#2a364d] rounded-2xl shadow-2xl p-4 sm:p-6 max-h-[92vh] overflow-y-auto text-slate-100 anim-pop">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <span class="text-xl">⚙️</span>
+          <h3 class="font-pixel text-xs sm:text-sm text-white tracking-wider">SETTINGS</h3>
+        </div>
+        <button class="modal-close w-9 h-9 rounded-full bg-[#1e293b] hover:bg-[#334155] border border-[#334155] text-slate-300 hover:text-white flex items-center justify-center text-base font-bold transition cursor-pointer" data-target="modal-settings">✕</button>
+      </div>
+
+      <div class="flex flex-col gap-3.5 text-sm">
+        <!-- Battle & Math Preferences Card -->
+        <div class="bg-[#182234] border border-[#2b3952] rounded-2xl p-4 flex flex-col gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="flex flex-col gap-1">
+              <span class="text-xs font-extrabold text-slate-300">Hint Pop-up</span>
+              <select id="set-helper-mode" class="p-2.5 rounded-xl border border-[#334155] bg-[#0f172a] text-white font-semibold focus:outline-none focus:border-sky-400">
+                <option value="always">Always Show on New Question</option>
+                <option value="auto">Auto on Mistake (Recommended)</option>
+                <option value="off">Manual Only (Tap 💡 Hint)</option>
+              </select>
+            </label>
+
+            <label class="flex flex-col gap-1">
+              <span class="text-xs font-extrabold text-slate-300">Number Range</span>
+              <select id="set-range" class="p-2.5 rounded-xl border border-[#334155] bg-[#0f172a] text-white font-semibold focus:outline-none focus:border-sky-400">
+                <option value="5">Within 5 (Gentle Start)</option>
+                <option value="10">Within 10 (Grade 1 Core)</option>
+                <option value="bridge10">Bridging 10 (Making 10)</option>
+                <option value="20">Within 20 (Grade 1-2)</option>
+              </select>
+            </label>
+
+            <label class="flex flex-col gap-1">
+              <span class="text-xs font-extrabold text-slate-300">Question Style</span>
+              <select id="set-style" class="p-2.5 rounded-xl border border-[#334155] bg-[#0f172a] text-white font-semibold focus:outline-none focus:border-sky-400">
+                <option value="mixed">Mixed (Stories + Equations)</option>
+                <option value="story">Story Word Problems</option>
+                <option value="equation">Equations Only</option>
+              </select>
+            </label>
+
+            <label class="flex flex-col gap-1">
+              <span class="text-xs font-extrabold text-slate-300">Answer Input</span>
+              <select id="set-input" class="p-2.5 rounded-xl border border-[#334155] bg-[#0f172a] text-white font-semibold focus:outline-none focus:border-sky-400">
+                <option value="moves">4-Move Attack Grid</option>
+                <option value="numpad">Number Pad</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="h-[1px] w-full bg-[#243044]"></div>
+
+          <!-- Catch Nickname Toggle -->
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <div class="font-extrabold text-white text-sm sm:text-base leading-tight">🏷️ Renaming Pokémon when caught</div>
+              <div class="text-xs text-slate-400 font-medium mt-0.5">Ask to give a nickname right after catching</div>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+              <input id="set-rename-on-catch" type="checkbox" class="sr-only peer" checked />
+              <div class="w-12 h-7 bg-[#2a364d] rounded-full peer peer-checked:bg-[#10b981] after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-[22px] after:w-[22px] after:transition-all peer-checked:after:translate-x-5 shadow-inner"></div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Smart Learning Card (Styled after screenshot) -->
+        <div class="bg-[#182234] border border-[#2b3952] rounded-2xl p-4 sm:p-5 flex flex-col gap-3.5">
+          <div class="text-lg font-extrabold text-white tracking-tight">Smart Learning</div>
+
+          <!-- Auto-Adjust Difficulty -->
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <div class="font-extrabold text-white text-sm sm:text-base leading-tight">🚀 Auto-Adjust Difficulty</div>
+              <div class="text-xs text-slate-400 font-medium mt-0.5">Levels up when cruising, eases down gently if struggling</div>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+              <input id="set-auto-difficulty" type="checkbox" class="sr-only peer" checked />
+              <div class="w-12 h-7 bg-[#2a364d] rounded-full peer peer-checked:bg-[#10b981] after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-[22px] after:w-[22px] after:transition-all peer-checked:after:translate-x-5 shadow-inner"></div>
+            </label>
+          </div>
+
+          <div class="h-[1px] w-full bg-[#243044]"></div>
+
+          <!-- Visual Math Helpers -->
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <div class="font-extrabold text-white text-sm sm:text-base leading-tight">💡 Visual Math Helpers</div>
+              <div class="text-xs text-slate-400 font-medium mt-0.5">Interactive pictures & Hint button — kids pick their favorite style in battle!</div>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+              <input id="set-visual-helpers" type="checkbox" class="sr-only peer" checked />
+              <div class="w-12 h-7 bg-[#2a364d] rounded-full peer peer-checked:bg-[#10b981] after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-[22px] after:w-[22px] after:transition-all peer-checked:after:translate-x-5 shadow-inner"></div>
+            </label>
+          </div>
+
+          <div class="h-[1px] w-full bg-[#243044]"></div>
+
+          <!-- "Show Answer" Button 3-Option Selector -->
+          <div class="flex flex-col gap-2.5">
+            <div>
+              <div class="font-extrabold text-white text-sm sm:text-base leading-tight">👀 "Show Answer" Button</div>
+              <div class="text-xs text-slate-400 font-medium mt-0.5">Choose when kids can reveal the answer inside Visual Hints</div>
+            </div>
+            <div id="show-answer-mode-group" class="grid grid-cols-3 gap-2">
+              <button type="button" data-show-mode="after1" class="show-ans-opt-btn rounded-xl border-2 px-2 py-2.5 text-center transition cursor-pointer flex flex-col items-center justify-center">
+                <span class="text-xs sm:text-sm font-extrabold text-white leading-tight">🎯 After 2nd Try</span>
+                <span class="text-[11px] font-medium text-slate-300 mt-0.5">Try twice first</span>
+              </button>
+              <button type="button" data-show-mode="always" class="show-ans-opt-btn rounded-xl border-2 px-2 py-2.5 text-center transition cursor-pointer flex flex-col items-center justify-center">
+                <span class="text-xs sm:text-sm font-extrabold text-white leading-tight">💡 Always</span>
+                <span class="text-[11px] font-medium text-slate-300 mt-0.5">Anytime</span>
+              </button>
+              <button type="button" data-show-mode="off" class="show-ans-opt-btn rounded-xl border-2 px-2 py-2.5 text-center transition cursor-pointer flex flex-col items-center justify-center">
+                <span class="text-xs sm:text-sm font-extrabold text-white leading-tight">🚫 Off</span>
+                <span class="text-[11px] font-medium text-slate-300 mt-0.5">Hint only</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+          <button id="btn-save-settings" class="flex-1 py-3 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm rounded-xl shadow transition cursor-pointer">Save Settings</button>
+          <button id="btn-relaunch-guide" class="py-3 px-4 bg-[#1e293b] hover:bg-[#334155] border border-[#334155] text-amber-300 font-extrabold text-xs sm:text-sm rounded-xl transition cursor-pointer">Relaunch Guide</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modular Application Scripts -->
+  <script src="js/data-core.js"></script>
+  <script src="js/data-dex-trainers.js"></script>
+  <script src="js/state-storage.js"></script>
+  <script src="js/curriculum.js"></script>
+  <script src="js/ui-hints.js"></script>
+  <script src="js/battle-engine.js"></script>
+  <script src="js/modals.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
