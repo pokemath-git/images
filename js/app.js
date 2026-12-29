@@ -217,6 +217,48 @@ function wireEvents() {
     openWelcomeWizard();
   };
 
+  document.getElementById('btn-cancel-delete-profile').onclick = () => {
+    sfx.click();
+    pendingDeleteProfileId = null;
+    document.getElementById('modal-delete-profile').classList.add('hidden');
+  };
+
+  document.getElementById('btn-confirm-delete-profile').onclick = () => {
+    sfx.click();
+    confirmDeleteProfile();
+  };
+
+  document.getElementById('btn-settings-delete-profile').onclick = () => {
+    sfx.click();
+    const p = getActiveProfile();
+    if (p) openDeleteProfileConfirm(p.id);
+  };
+
+  document.querySelectorAll('.settings-tab-btn').forEach(btn => {
+    btn.onclick = () => {
+      sfx.click();
+      state.settingsTab = btn.dataset.settingsTab;
+      updateSettingsTabUI();
+    };
+  });
+
+  document.querySelectorAll('.quick-grade-btn').forEach(btn => {
+    btn.onclick = () => {
+      sfx.click();
+      const gradeId = btn.dataset.gradeId;
+      state.selectedGradeLevel = gradeId;
+      const preset = ONTARIO_GRADE_CURRICULUM[gradeId];
+      if (preset) {
+        document.getElementById('set-range').value = preset.defaultRange;
+      }
+      updateQuickGradeUI();
+    };
+  });
+
+  document.getElementById('set-auto-difficulty').onchange = () => {
+    updateAutoAdjustTagUI();
+  };
+
   document.querySelectorAll('.show-ans-opt-btn').forEach(btn => {
     btn.onclick = () => {
       sfx.click();
@@ -227,11 +269,13 @@ function wireEvents() {
 
   document.getElementById('btn-save-settings').onclick = () => {
     const p = getActiveProfile();
+    p.settings.gradeLevel = state.selectedGradeLevel || 'grade1';
     p.settings.helperMode = document.getElementById('set-helper-mode').value;
     p.settings.range = document.getElementById('set-range').value;
     p.settings.questionStyle = document.getElementById('set-style').value;
     p.settings.inputMode = document.getElementById('set-input').value;
     p.settings.renameOnCatch = document.getElementById('set-rename-on-catch').checked;
+    p.settings.milestoneBurst = document.getElementById('set-milestone-burst').checked;
     p.settings.autoDifficulty = document.getElementById('set-auto-difficulty').checked;
     p.settings.visualHelpers = document.getElementById('set-visual-helpers').checked;
     p.settings.showAnswerMode = state.selectedShowAnswerMode;

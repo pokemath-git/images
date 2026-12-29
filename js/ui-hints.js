@@ -343,6 +343,12 @@ function openHintModal() {
       instruction.textContent = `Start at ${q.helperData.hour}:${mm} and add ${q.helperData.addHours} hour${q.helperData.addHours === 1 ? '' : 's'}.`;
     } else if (q.concept === 'money') {
       instruction.textContent = 'Add the coin values together (Quarter = 25¢, Dime = 10¢, Nickel = 5¢).';
+    } else if (q.concept === 'fractions') {
+      instruction.textContent = 'Divide the whole into equal parts indicated by the bottom number (denominator).';
+    } else if (q.concept === 'multiplication' || q.concept === 'division') {
+      instruction.textContent = q.concept === 'multiplication'
+        ? 'Add equal groups together to find the total.'
+        : 'Split the total into equal groups to find how many are in each group.';
     } else {
       const info = getHintMathInfo(q);
       instruction.textContent = info.subtitle;
@@ -356,6 +362,24 @@ function openHintModal() {
     } else if (q.concept === 'money') {
       tabsWrap.classList.add('hidden');
       instruction.textContent = 'Count the big coins first, then add the smaller coins!';
+    } else if (q.concept === 'fractions') {
+      tabsWrap.classList.add('hidden');
+      const h = q.helperData;
+      if (h.mode === 'share') {
+        instruction.textContent = `Split ${h.whole} into ${h.denom} equal groups and count ${h.num} group${h.num === 1 ? '' : 's'}!`;
+      } else if (h.mode === 'compare') {
+        instruction.textContent = 'More equal slices means each slice is smaller!';
+      } else if (h.mode === 'equiv') {
+        instruction.textContent = 'Look at how the same shaded bar splits into smaller equal pieces!';
+      } else {
+        instruction.textContent = 'Keep the bottom number (denominator) the same and add the top pieces!';
+      }
+    } else if (q.concept === 'multiplication' || q.concept === 'division') {
+      tabsWrap.classList.add('hidden');
+      const h = q.helperData;
+      instruction.textContent = h.op === '×'
+        ? `Count ${h.groups} equal groups of ${h.perGroup}!`
+        : `Share ${h.total} equally into ${h.groups} groups!`;
     } else {
       tabsWrap.classList.remove('hidden');
       const info = getHintMathInfo(q);
@@ -521,6 +545,130 @@ function renderHintVisual() {
     caption.innerHTML = `Count all the coins together = <span class="text-[#facc15] font-extrabold">${ansDisplay}</span>`;
     wrap.appendChild(caption);
     stage.appendChild(wrap);
+    return;
+  }
+
+  if (q.concept === 'fractions') {
+    const h = q.helperData;
+    const ansText = state.answerRevealed ? String(q.answer) : '?';
+    if (h.mode === 'share') {
+      const perGroup = h.whole / h.denom;
+      let groupsHtml = '';
+      for (let g = 0; g < h.denom; g++) {
+        const isHighlighted = g < h.num;
+        let dots = '';
+        for (let d = 0; d < Math.min(perGroup, 12); d++) {
+          dots += `<span class="w-3 h-3 rounded-full ${isHighlighted ? 'bg-amber-300 shadow-[0_0_6px_rgba(253,224,71,0.7)]' : 'bg-sky-400/70'} inline-block"></span>`;
+        }
+        groupsHtml += `
+          <div class="rounded-xl p-2.5 border-2 ${isHighlighted ? 'bg-amber-500/15 border-amber-400' : 'bg-[#121b2c] border-[#2b3f5e]'} flex flex-col items-center gap-1.5">
+            <div class="text-[10px] font-extrabold ${isHighlighted ? 'text-amber-300' : 'text-slate-400'}">Group ${g + 1}</div>
+            <div class="flex flex-wrap justify-center gap-1 max-w-[76px]">${dots}</div>
+            <div class="text-xs font-extrabold text-white">${perGroup}</div>
+          </div>
+        `;
+      }
+      stage.innerHTML = `
+        <div class="w-full flex flex-col items-center gap-3 anim-slide-up">
+          <div class="flex flex-wrap justify-center gap-2 w-full">${groupsHtml}</div>
+          <p class="text-xs sm:text-sm font-bold text-white text-center">
+            ${h.num}/${h.denom} of ${h.whole} = <span class="text-[#facc15] font-extrabold">${ansText}</span>
+          </p>
+        </div>
+      `;
+    } else if (h.mode === 'compare') {
+      const buildBar = (denom, label, colorCls) => {
+        let segs = '';
+        for (let i = 0; i < denom; i++) {
+          segs += `<div class="flex-1 h-8 border-r last:border-r-0 border-slate-700 ${i === 0 ? colorCls : 'bg-[#121b2c]'}"></div>`;
+        }
+        return `
+          <div class="w-full">
+            <div class="text-xs font-extrabold text-slate-200 mb-1">${label}</div>
+            <div class="w-full flex rounded-lg overflow-hidden border-2 border-slate-500">${segs}</div>
+          </div>
+        `;
+      };
+      stage.innerHTML = `
+        <div class="w-full flex flex-col gap-3 anim-slide-up">
+          ${buildBar(h.d1, h.f1, 'bg-amber-400')}
+          ${buildBar(h.d2, h.f2, 'bg-sky-400')}
+          <p class="text-xs sm:text-sm font-bold text-white text-center">
+            Larger shaded piece = <span class="text-[#facc15] font-extrabold">${ansText}</span>
+          </p>
+        </div>
+      `;
+    } else if (h.mode === 'equiv') {
+      const buildBar = (num, denom, label, colorCls) => {
+        let segs = '';
+        for (let i = 0; i < denom; i++) {
+          segs += `<div class="flex-1 h-8 border-r last:border-r-0 border-slate-700 ${i < num ? colorCls : 'bg-[#121b2c]'}"></div>`;
+        }
+        return `
+          <div class="w-full">
+            <div class="text-xs font-extrabold text-slate-200 mb-1">${label}</div>
+            <div class="w-full flex rounded-lg overflow-hidden border-2 border-slate-500">${segs}</div>
+          </div>
+        `;
+      };
+      stage.innerHTML = `
+        <div class="w-full flex flex-col gap-3 anim-slide-up">
+          ${buildBar(h.baseN, h.baseD, `${h.baseN}/${h.baseD}`, 'bg-sky-400')}
+          ${buildBar(h.eqN, h.eqD, `${state.answerRevealed ? h.eqN : '?'}/${h.eqD}`, 'bg-emerald-400')}
+          <p class="text-xs sm:text-sm font-bold text-white text-center">
+            Same shaded length: ${h.baseN}/${h.baseD} = <span class="text-[#facc15] font-extrabold">${ansText}</span>
+          </p>
+        </div>
+      `;
+    } else {
+      let segs = '';
+      for (let i = 0; i < h.denom; i++) {
+        const cls = i < h.n1 ? 'bg-sky-400' : i < h.n1 + h.n2 ? 'bg-amber-400' : 'bg-[#121b2c]';
+        segs += `<div class="flex-1 h-9 border-r last:border-r-0 border-slate-700 ${cls}"></div>`;
+      }
+      stage.innerHTML = `
+        <div class="w-full flex flex-col items-center gap-3 anim-slide-up">
+          <div class="w-full flex rounded-xl overflow-hidden border-2 border-slate-500">${segs}</div>
+          <div class="flex items-center gap-4 text-xs font-bold">
+            <span class="text-sky-300">■ ${h.n1}/${h.denom}</span>
+            <span class="text-amber-300">■ ${h.n2}/${h.denom}</span>
+          </div>
+          <p class="text-xs sm:text-sm font-bold text-white text-center">
+            ${h.n1}/${h.denom} + ${h.n2}/${h.denom} = <span class="text-[#facc15] font-extrabold">${ansText}</span>
+          </p>
+        </div>
+      `;
+    }
+    return;
+  }
+
+  if (q.concept === 'multiplication' || q.concept === 'division') {
+    const h = q.helperData;
+    const ansText = state.answerRevealed ? String(q.answer) : '?';
+    let groupsHtml = '';
+    const displayGroups = Math.min(h.groups, 8);
+    for (let g = 0; g < displayGroups; g++) {
+      let dots = '';
+      for (let d = 0; d < Math.min(h.perGroup, 12); d++) {
+        dots += `<span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span>`;
+      }
+      groupsHtml += `
+        <div class="rounded-xl p-2 bg-[#121b2c] border border-[#2b3f5e] flex flex-col items-center gap-1">
+          <div class="flex flex-wrap justify-center gap-1 max-w-[64px]">${dots}</div>
+          <span class="text-[10px] font-extrabold text-slate-300">${h.op === '÷' && !state.answerRevealed ? '?' : h.perGroup}</span>
+        </div>
+      `;
+    }
+    stage.innerHTML = `
+      <div class="w-full flex flex-col items-center gap-2.5 anim-slide-up">
+        <div class="flex flex-wrap justify-center gap-2 w-full">${groupsHtml}</div>
+        <p class="text-xs sm:text-sm font-bold text-white text-center">
+          ${h.op === '×'
+            ? `${h.groups} groups of ${h.perGroup} = <span class="text-[#facc15] font-extrabold">${ansText}</span>`
+            : `${h.total} split into ${h.groups} equal groups = <span class="text-[#facc15] font-extrabold">${ansText}</span> each`}
+        </p>
+      </div>
+    `;
     return;
   }
 

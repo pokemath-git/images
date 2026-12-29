@@ -129,13 +129,18 @@ function createEmptyStats() {
       separating: { label: 'Separating (Subtract)', right: 0, total: 0 },
       partPartWhole: { label: 'Part-Part-Whole', right: 0, total: 0 },
       comparison: { label: 'Comparison', right: 0, total: 0 },
-      money: { label: 'Money (Coins)', right: 0, total: 0 },
-      time: { label: 'Telling Time', right: 0, total: 0 }
+      money: { label: 'Money & Financial Literacy', right: 0, total: 0 },
+      time: { label: 'Telling Time', right: 0, total: 0 },
+      multiplication: { label: 'Multiplication', right: 0, total: 0 },
+      division: { label: 'Division', right: 0, total: 0 },
+      fractions: { label: 'Fractions', right: 0, total: 0 }
     },
     strategies: {
       countingOn: { label: 'Counting On (+1/+2/+3)', right: 0, total: 0 },
       making10: { label: 'Making 10', right: 0, total: 0 },
       doubles: { label: 'Doubles & Near Doubles', right: 0, total: 0 },
+      equalGroups: { label: 'Equal Groups & Arrays', right: 0, total: 0 },
+      fractionModels: { label: 'Fraction Parts & Halves', right: 0, total: 0 },
       general: { label: 'General Number Sense', right: 0, total: 0 }
     }
   };
@@ -174,21 +179,37 @@ function migrateProfile(profile) {
   if (!profile.stats) profile.stats = createEmptyStats();
   if (typeof profile.stats.hintsUsed !== 'number') profile.stats.hintsUsed = 0;
   if (typeof profile.stats.answersShown !== 'number') profile.stats.answersShown = 0;
-  if (!profile.stats.concepts.money) profile.stats.concepts.money = { label: 'Money (Coins)', right: 0, total: 0 };
+  if (!profile.stats.concepts.money) profile.stats.concepts.money = { label: 'Money & Financial Literacy', right: 0, total: 0 };
   if (!profile.stats.concepts.time) profile.stats.concepts.time = { label: 'Telling Time', right: 0, total: 0 };
+  if (!profile.stats.concepts.multiplication) profile.stats.concepts.multiplication = { label: 'Multiplication', right: 0, total: 0 };
+  if (!profile.stats.concepts.division) profile.stats.concepts.division = { label: 'Division', right: 0, total: 0 };
+  if (!profile.stats.concepts.fractions) profile.stats.concepts.fractions = { label: 'Fractions', right: 0, total: 0 };
+  if (!profile.stats.strategies) profile.stats.strategies = createEmptyStats().strategies;
+  if (!profile.stats.strategies.equalGroups) profile.stats.strategies.equalGroups = { label: 'Equal Groups & Arrays', right: 0, total: 0 };
+  if (!profile.stats.strategies.fractionModels) profile.stats.strategies.fractionModels = { label: 'Fraction Parts & Halves', right: 0, total: 0 };
+
   if (!profile.settings) {
     profile.settings = {
+      gradeLevel: 'grade1',
       helperMode: 'auto',
-      range: '10',
+      range: '20',
       questionStyle: 'mixed',
       inputMode: 'moves',
       renameOnCatch: true,
+      milestoneBurst: true,
       autoDifficulty: true,
       visualHelpers: true,
       showAnswerMode: 'after1'
     };
   }
+  if (!['grade1', 'grade2', 'grade3', 'grade4_5'].includes(profile.settings.gradeLevel)) {
+    if (profile.settings.range === '1000' || profile.settings.range === '10000') profile.settings.gradeLevel = 'grade4_5';
+    else if (profile.settings.range === '200' || profile.settings.range === '500') profile.settings.gradeLevel = 'grade3';
+    else if (profile.settings.range === '50' || profile.settings.range === '100') profile.settings.gradeLevel = 'grade2';
+    else profile.settings.gradeLevel = 'grade1';
+  }
   if (typeof profile.settings.renameOnCatch !== 'boolean') profile.settings.renameOnCatch = true;
+  if (typeof profile.settings.milestoneBurst !== 'boolean') profile.settings.milestoneBurst = true;
   if (typeof profile.settings.autoDifficulty !== 'boolean') profile.settings.autoDifficulty = true;
   if (typeof profile.settings.visualHelpers !== 'boolean') profile.settings.visualHelpers = true;
   if (!['after1', 'always', 'off'].includes(profile.settings.showAnswerMode)) {
@@ -248,11 +269,13 @@ function createProfile(name, starterId = 4, range = '10') {
     ceruleanCaveWins: 0,
     encountersSinceShiny: 0,
     settings: {
+      gradeLevel: (range === '50' || range === '100') ? 'grade2' : (range === '200' || range === '500') ? 'grade3' : (range === '1000' || range === '10000') ? 'grade4_5' : 'grade1',
       helperMode: 'auto',
       range: range,
       questionStyle: 'mixed',
       inputMode: 'moves',
       renameOnCatch: true,
+      milestoneBurst: true,
       autoDifficulty: true,
       visualHelpers: true,
       showAnswerMode: 'after1'
@@ -294,6 +317,8 @@ let state = {
   pokedexMultiSelect: false,
   pokedexSelectedUids: [],
   selectedShowAnswerMode: 'after1',
+  selectedGradeLevel: 'grade1',
+  settingsTab: 'math',
   selectedStarterId: 4,
   scIndex: 0,
   scScore: 0

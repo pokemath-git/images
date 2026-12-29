@@ -60,9 +60,10 @@ function submitAnswer(chosenVal, chosenMoveName = null) {
       state.gymProgressStreak++;
       state.consecutiveWrongQuestions = 0;
 
-      // Auto Adjust Difficulty: step up range after 6 consecutive clean solves
+      // Auto Adjust Difficulty: step up range within current Ontario grade level after 6 consecutive clean solves
       if (p.settings.autoDifficulty && p.streak > 0 && p.streak % 6 === 0) {
-        const ladder = ['5', '10', 'bridge10', '20'];
+        const gradeMeta = ONTARIO_GRADE_CURRICULUM[p.settings.gradeLevel] || ONTARIO_GRADE_CURRICULUM.grade1;
+        const ladder = gradeMeta.ranges;
         const idx = ladder.indexOf(p.settings.range);
         if (idx >= 0 && idx < ladder.length - 1) {
           p.settings.range = ladder[idx + 1];
@@ -128,9 +129,9 @@ function submitAnswer(chosenVal, chosenMoveName = null) {
           p.pokeballs.poke_ball = (p.pokeballs.poke_ball || 0) + 1;
           dropNotes.push('+1 Poké Ball');
         }
-        // Milestone Burst (Every 10 Correct Answers):
+        // Milestone Burst (Every 10 Correct Answers, if enabled in Battle settings):
         // Lv. 1-12: +3 Poké Balls | Lv. 13-20: +2 Poké Balls, +1 Great Ball | Lv. 21+: +1 Poké Ball, +1 Great Ball, +1 Ultra Ball
-        if (totalCorrect > 0 && totalCorrect % 10 === 0) {
+        if (p.settings.milestoneBurst !== false && totalCorrect > 0 && totalCorrect % 10 === 0) {
           const tLv = p.trainerLevel || 1;
           if (tLv <= 12) {
             p.pokeballs.poke_ball = (p.pokeballs.poke_ball || 0) + 3;
@@ -203,9 +204,10 @@ function submitAnswer(chosenVal, chosenMoveName = null) {
     state.gymProgressStreak = 0;
     if (!state.mistakeOnCurrent) {
       state.consecutiveWrongQuestions = (state.consecutiveWrongQuestions || 0) + 1;
-      // Auto Adjust Difficulty: step down range after 2 consecutive questions with mistakes
+      // Auto Adjust Difficulty: step down range within current Ontario grade level after 2 consecutive questions with mistakes
       if (p.settings.autoDifficulty && state.consecutiveWrongQuestions >= 2) {
-        const ladder = ['5', '10', 'bridge10', '20'];
+        const gradeMeta = ONTARIO_GRADE_CURRICULUM[p.settings.gradeLevel] || ONTARIO_GRADE_CURRICULUM.grade1;
+        const ladder = gradeMeta.ranges;
         const idx = ladder.indexOf(p.settings.range);
         if (idx > 0) {
           p.settings.range = ladder[idx - 1];

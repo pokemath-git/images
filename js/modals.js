@@ -630,6 +630,60 @@ function openProgressModal() {
   document.getElementById('modal-progress').classList.remove('hidden');
 }
 
+let pendingDeleteProfileId = null;
+
+function openDeleteProfileConfirm(profileId) {
+  const target = profiles.find(p => p.id === profileId);
+  if (!target) return;
+  pendingDeleteProfileId = profileId;
+  document.getElementById('delete-profile-msg').textContent =
+    `Delete ${target.name}'s profile (${target.caught.length} caught Pokémon, ${target.badges.length} badges)? This cannot be undone.`;
+  document.getElementById('modal-delete-profile').classList.remove('hidden');
+}
+
+function confirmDeleteProfile() {
+  if (!pendingDeleteProfileId) return;
+  const idx = profiles.findIndex(p => p.id === pendingDeleteProfileId);
+  if (idx === -1) {
+    pendingDeleteProfileId = null;
+    document.getElementById('modal-delete-profile').classList.add('hidden');
+    return;
+  }
+  const deletedName = profiles[idx].name;
+  const wasActive = profiles[idx].id === state.activeProfileId;
+  profiles.splice(idx, 1);
+  pendingDeleteProfileId = null;
+  document.getElementById('modal-delete-profile').classList.add('hidden');
+
+  if (profiles.length === 0) {
+    state.activeProfileId = null;
+    state.gymBattle = null;
+    state.pendingGymChallenge = null;
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+    document.getElementById('modal-profiles').classList.add('hidden');
+    document.getElementById('modal-settings').classList.add('hidden');
+    openWelcomeWizard();
+    return;
+  }
+
+  if (wasActive) {
+    state.activeProfileId = profiles[0].id;
+    state.gymBattle = null;
+    state.pendingGymChallenge = null;
+    saveData();
+    document.getElementById('modal-profiles').classList.add('hidden');
+    document.getElementById('modal-settings').classList.add('hidden');
+    spawnWildPokemon();
+    setNarration(`🗑️ Deleted ${deletedName}'s profile. Switched to ${profiles[0].name}!`, 'amber');
+  } else {
+    saveData();
+    if (!document.getElementById('modal-profiles').classList.contains('hidden')) {
+      openProfilesModal();
+    }
+    setNarration(`🗑️ Deleted ${deletedName}'s profile.`, 'amber');
+  }
+}
+
 function openProfilesModal() {
   const list = document.getElementById('profiles-list');
   list.innerHTML = '';
@@ -638,19 +692,22 @@ function openProfilesModal() {
     const isCurrent = prof.id === state.activeProfileId;
     const tLv = prof.trainerLevel || 1;
     const row = document.createElement('div');
-    row.className = `flex items-center justify-between p-2.5 rounded-xl border-2 ${isCurrent ? 'bg-emerald-50 border-emerald-500' : 'bg-white border-slate-300'}`;
+    row.className = `flex items-center justify-between gap-2 p-2.5 rounded-xl border-2 ${isCurrent ? 'bg-emerald-50 border-emerald-500' : 'bg-white border-slate-300'}`;
     row.innerHTML = `
-      <div class="flex items-center gap-2.5">
-        <img src="${frontSprite(partner ? partner.id : 4, partner ? partner.isShiny : false)}" alt="Starter" class="pixelated w-11 h-11" />
-        <div>
-          <div class="font-bold text-sm text-[#2b3440]">${prof.name} <span class="text-xs font-extrabold text-amber-700">• 🏅 Lv.${tLv}</span></div>
-          <div class="text-xs text-slate-500">${partner ? `${getDisplayName(partner)} Lv.${partner.level}` : ''} • ${prof.caught.length} Caught • ${prof.badges.length} Badges</div>
+      <div class="flex items-center gap-2.5 min-w-0">
+        <img src="${frontSprite(partner ? partner.id : 4, partner ? partner.isShiny : false)}" alt="Starter" class="pixelated w-11 h-11 shrink-0" />
+        <div class="min-w-0">
+          <div class="font-bold text-sm text-[#2b3440] truncate">${prof.name} <span class="text-xs font-extrabold text-amber-700">• 🏅 Lv.${tLv}</span></div>
+          <div class="text-xs text-slate-500 truncate">${partner ? `${getDisplayName(partner)} Lv.${partner.level}` : ''} • ${prof.caught.length} Caught • ${prof.badges.length} Badges</div>
         </div>
       </div>
-      <button class="px-3 py-1.5 rounded-lg text-xs font-bold ${isCurrent ? 'bg-emerald-600 text-white' : 'bg-sky-500 text-white cursor-pointer'}">${isCurrent ? 'Active' : 'Switch'}</button>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" class="btn-switch-prof px-3 py-1.5 rounded-lg text-xs font-bold ${isCurrent ? 'bg-emerald-600 text-white' : 'bg-sky-500 hover:bg-sky-600 text-white cursor-pointer'}">${isCurrent ? 'Active' : 'Switch'}</button>
+        <button type="button" title="Delete ${prof.name}" class="btn-del-prof px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-100 hover:bg-rose-500 text-rose-700 hover:text-white border border-rose-300 transition cursor-pointer">🗑️</button>
+      </div>
     `;
     if (!isCurrent) {
-      row.querySelector('button').onclick = () => {
+      row.querySelector('.btn-switch-prof').onclick = () => {
         sfx.click();
         state.activeProfileId = prof.id;
         state.gymBattle = null;
@@ -660,6 +717,10 @@ function openProfilesModal() {
         spawnWildPokemon();
       };
     }
+    row.querySelector('.btn-del-prof').onclick = () => {
+      sfx.click();
+      openDeleteProfileConfirm(prof.id);
+    };
     list.appendChild(row);
   });
   document.getElementById('modal-profiles').classList.remove('hidden');
@@ -676,16 +737,81 @@ function updateShowAnswerOptionUI() {
   });
 }
 
+function updateSettingsTabUI() {
+  const tab = state.settingsTab || 'math';
+  const mathPanel = document.getElementById('settings-panel-math');
+  const battlePanel = document.getElementById('settings-panel-battle');
+  const mathBtn = document.getElementById('tab-settings-math');
+  const battleBtn = document.getElementById('tab-settings-battle');
+
+  if (tab === 'battle') {
+    mathPanel.classList.add('hidden');
+    battlePanel.classList.remove('hidden');
+    battleBtn.className = 'settings-tab-btn py-2.5 px-3 rounded-xl font-extrabold text-xs sm:text-sm transition cursor-pointer flex items-center justify-center gap-1.5 bg-[#0c4a6e] border-2 border-[#38bdf8] text-white shadow-[0_0_14px_rgba(56,189,248,0.28)]';
+    mathBtn.className = 'settings-tab-btn py-2.5 px-3 rounded-xl font-extrabold text-xs sm:text-sm transition cursor-pointer flex items-center justify-center gap-1.5 text-slate-300 hover:bg-[#182234] border-2 border-transparent';
+  } else {
+    battlePanel.classList.add('hidden');
+    mathPanel.classList.remove('hidden');
+    mathBtn.className = 'settings-tab-btn py-2.5 px-3 rounded-xl font-extrabold text-xs sm:text-sm transition cursor-pointer flex items-center justify-center gap-1.5 bg-[#0c4a6e] border-2 border-[#38bdf8] text-white shadow-[0_0_14px_rgba(56,189,248,0.28)]';
+    battleBtn.className = 'settings-tab-btn py-2.5 px-3 rounded-xl font-extrabold text-xs sm:text-sm transition cursor-pointer flex items-center justify-center gap-1.5 text-slate-300 hover:bg-[#182234] border-2 border-transparent';
+  }
+}
+
+function updateQuickGradeUI() {
+  const activeGrade = state.selectedGradeLevel || 'grade1';
+  const gradeMeta = ONTARIO_GRADE_CURRICULUM[activeGrade] || ONTARIO_GRADE_CURRICULUM.grade1;
+  const p = getActiveProfile();
+  const subEl = document.getElementById('settings-profile-subtitle');
+  if (subEl) {
+    subEl.textContent = `${gradeMeta.icon} ${gradeMeta.label} — Ontario Curriculum`;
+  }
+
+  document.querySelectorAll('.quick-grade-btn').forEach(btn => {
+    const isSelected = btn.dataset.gradeId === activeGrade;
+    btn.className = `quick-grade-btn rounded-xl border-2 p-2.5 text-left transition cursor-pointer flex flex-col justify-between ${
+      isSelected
+        ? 'bg-[#1f2937] border-amber-400 shadow-[0_0_16px_rgba(251,191,36,0.28)]'
+        : 'bg-[#111827] hover:bg-[#1e293b] border-[#2b3952]'
+    }`;
+    const tag = btn.querySelector('.grade-active-tag');
+    const chk = btn.querySelector('.grade-active-check');
+    if (tag) tag.classList.toggle('hidden', !isSelected);
+    if (chk) chk.classList.toggle('hidden', !isSelected);
+  });
+}
+
+function updateAutoAdjustTagUI() {
+  const isOn = document.getElementById('set-auto-difficulty').checked;
+  const pill = document.getElementById('settings-auto-adjust-pill');
+  if (pill) {
+    pill.classList.toggle('hidden', !isOn);
+  }
+}
+
 function openSettingsModal() {
   const p = getActiveProfile();
+  state.settingsTab = 'math';
+  state.selectedGradeLevel = p.settings.gradeLevel || 'grade1';
+
+  document.getElementById('settings-profile-title').textContent = `⚙️ ${p.name}'s Settings`;
+  document.getElementById('settings-quick-grade-sub').textContent =
+    `One tap sets the Ontario math curriculum level for ${p.name}`;
+  document.getElementById('settings-delete-profile-hint').textContent =
+    `Remove ${p.name}'s profile and all saved progress`;
+
   document.getElementById('set-helper-mode').value = p.settings.helperMode;
   document.getElementById('set-range').value = p.settings.range;
   document.getElementById('set-style').value = p.settings.questionStyle;
   document.getElementById('set-input').value = p.settings.inputMode;
   document.getElementById('set-rename-on-catch').checked = p.settings.renameOnCatch !== false;
+  document.getElementById('set-milestone-burst').checked = p.settings.milestoneBurst !== false;
   document.getElementById('set-auto-difficulty').checked = p.settings.autoDifficulty !== false;
   document.getElementById('set-visual-helpers').checked = p.settings.visualHelpers !== false;
   state.selectedShowAnswerMode = p.settings.showAnswerMode || 'after1';
+
+  updateSettingsTabUI();
+  updateQuickGradeUI();
+  updateAutoAdjustTagUI();
   updateShowAnswerOptionUI();
   document.getElementById('modal-settings').classList.remove('hidden');
 }
