@@ -418,8 +418,11 @@ function openItemsModal() {
   ballsList.innerHTML = '';
 
   const displayBalls = [POKEBALL_DEFS.poke_ball, POKEBALL_DEFS.great_ball, POKEBALL_DEFS.ultra_ball];
+  let shownBallsCount = 0;
   displayBalls.forEach(ball => {
     const qty = (p.pokeballs && p.pokeballs[ball.key]) || 0;
+    if (qty <= 0) return;
+    shownBallsCount++;
     const row = document.createElement('div');
     row.className = 'flex items-center justify-between border rounded-xl p-3 bg-[#182234] border-[#2b3952]';
     const titleColor = ball.key === 'poke_ball' ? 'text-rose-400' : ball.key === 'great_ball' ? 'text-sky-400' : 'text-amber-400';
@@ -439,30 +442,39 @@ function openItemsModal() {
     `;
     ballsList.appendChild(row);
   });
+  if (shownBallsCount === 0) {
+    ballsList.innerHTML = `<div class="text-xs text-slate-400 bg-[#182234]/60 border border-[#2b3952] rounded-xl p-3 text-center">No Poké Balls in your bag right now. Answer questions to earn more!</div>`;
+  }
 
   const list = document.getElementById('items-list');
   list.innerHTML = '';
+  let shownItemsCount = 0;
 
   // Revive item row (automatically revives partner to 50% HP upon fainting)
   const reviveQty = p.revives || 0;
-  const reviveRow = document.createElement('div');
-  reviveRow.className = 'flex items-center justify-between bg-[#182234] border border-[#2b3952] rounded-xl p-3';
-  reviveRow.innerHTML = `
-    <div class="flex items-center gap-3 min-w-0 pr-2">
-      <div class="w-11 h-11 rounded-xl bg-[#0f172a] border border-[#2b3952] flex items-center justify-center shrink-0">
-        <img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/revive.png" alt="Revive" class="pixelated w-8 h-8 object-contain" />
+  if (reviveQty > 0) {
+    shownItemsCount++;
+    const reviveRow = document.createElement('div');
+    reviveRow.className = 'flex items-center justify-between bg-[#182234] border border-[#2b3952] rounded-xl p-3';
+    reviveRow.innerHTML = `
+      <div class="flex items-center gap-3 min-w-0 pr-2">
+        <div class="w-11 h-11 rounded-xl bg-[#0f172a] border border-[#2b3952] flex items-center justify-center shrink-0">
+          <img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/revive.png" alt="Revive" class="pixelated w-8 h-8 object-contain" />
+        </div>
+        <div class="min-w-0">
+          <div class="text-xs sm:text-sm font-extrabold text-amber-300">Revive <span class="text-[10px] text-slate-400 font-semibold">(Auto-Use)</span></div>
+          <div class="text-[11px] text-slate-300">Automatically revives a fainted partner to 50% HP • Owned: <b class="text-white">${reviveQty}</b></div>
+        </div>
       </div>
-      <div class="min-w-0">
-        <div class="text-xs sm:text-sm font-extrabold text-amber-300">Revive <span class="text-[10px] text-slate-400 font-semibold">(Auto-Use)</span></div>
-        <div class="text-[11px] text-slate-300">Automatically revives a fainted partner to 50% HP • Owned: <b class="text-white">${reviveQty}</b></div>
-      </div>
-    </div>
-    <span class="font-pixel text-xs text-white bg-[#0f172a] border border-[#2b3952] px-2.5 py-1.5 rounded-lg shrink-0">x${reviveQty}</span>
-  `;
-  list.appendChild(reviveRow);
+      <span class="font-pixel text-xs text-white bg-[#0f172a] border border-[#2b3952] px-2.5 py-1.5 rounded-lg shrink-0">x${reviveQty}</span>
+    `;
+    list.appendChild(reviveRow);
+  }
 
   Object.values(ITEM_DEFS).forEach(def => {
     const qty = (p.items && p.items[def.key]) || 0;
+    if (qty <= 0) return;
+    shownItemsCount++;
     const canUse = qty > 0 && partner && partner.hp < partner.maxHp;
     const titleColor = def.key === 'potion' ? 'text-emerald-400' : def.key === 'super_potion' ? 'text-sky-400' : def.key === 'hyper_potion' ? 'text-purple-400' : 'text-amber-400';
     const row = document.createElement('div');
@@ -491,6 +503,10 @@ function openItemsModal() {
     };
     list.appendChild(row);
   });
+
+  if (shownItemsCount === 0) {
+    list.innerHTML = `<div class="text-xs text-slate-400 bg-[#182234]/60 border border-[#2b3952] rounded-xl p-3 text-center">No healing items in your bag right now. Defeat wild Pokémon to find more!</div>`;
+  }
 
   const rewardsSection = document.getElementById('regional-rewards-section');
   const rewardsGrid = document.getElementById('regional-rewards-grid');
