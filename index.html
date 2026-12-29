@@ -482,6 +482,25 @@
     </div>
   </div>
 
+  <!-- Confirm Delete Profile Modal -->
+  <div id="modal-delete-profile" class="hidden fixed inset-0 z-[70] bg-black/85 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-[#111827] border-2 border-rose-500/60 rounded-2xl shadow-2xl p-5 sm:p-6 text-center text-slate-100 anim-pop">
+      <div class="text-4xl mb-2">🗑️</div>
+      <h3 class="font-pixel text-xs text-rose-400 tracking-wider mb-2">DELETE PROFILE?</h3>
+      <p id="delete-profile-msg" class="text-sm font-semibold text-slate-200 mb-5 leading-relaxed">
+        Are you sure you want to delete this profile and all caught Pokémon? This cannot be undone.
+      </p>
+      <div class="flex gap-2.5">
+        <button id="btn-cancel-delete-profile" type="button" class="flex-1 py-2.5 px-3 bg-[#1e293b] hover:bg-[#334155] border border-[#334155] text-slate-200 font-extrabold text-xs sm:text-sm rounded-xl transition cursor-pointer">
+          Cancel
+        </button>
+        <button id="btn-confirm-delete-profile" type="button" class="flex-1 py-2.5 px-3 bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs sm:text-sm rounded-xl shadow transition cursor-pointer">
+          Delete
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Pokédex Modal -->
   <div id="modal-pokedex" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4">
     <div class="w-full max-w-3xl bg-[#111827] border-2 border-[#2a364d] rounded-2xl shadow-2xl p-4 sm:p-6 max-h-[92vh] overflow-y-auto text-slate-100">
@@ -727,123 +746,239 @@
 
   <!-- Parent Settings Modal -->
   <div id="modal-settings" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4">
-    <div class="w-full max-w-lg bg-[#111827] border-2 border-[#2a364d] rounded-2xl shadow-2xl p-4 sm:p-6 max-h-[92vh] overflow-y-auto text-slate-100 anim-pop">
-      <div class="flex items-center justify-between mb-4">
-        <div class="flex items-center gap-2">
-          <span class="text-xl">⚙️</span>
-          <h3 class="font-pixel text-xs sm:text-sm text-white tracking-wider">SETTINGS</h3>
+    <div class="w-full max-w-xl bg-[#111827] border-2 border-[#2a364d] rounded-2xl shadow-2xl p-4 sm:p-6 max-h-[92vh] overflow-y-auto text-slate-100 anim-pop">
+      <!-- Top Header matching mockup -->
+      <div class="flex items-start justify-between gap-2 mb-3.5">
+        <button type="button" class="modal-close px-3 py-1.5 rounded-xl bg-[#1e293b] hover:bg-[#334155] border border-[#334155] text-xs font-extrabold text-slate-200 transition cursor-pointer shrink-0" data-target="modal-settings">
+          ← Back
+        </button>
+        <div class="text-center min-w-0 flex-1">
+          <h3 id="settings-profile-title" class="text-lg sm:text-xl font-extrabold text-white tracking-tight truncate">
+            ⚙️ Trainer's Settings
+          </h3>
+          <p id="settings-profile-subtitle" class="text-xs font-bold text-emerald-300 mt-0.5">
+            🌱 Grade 1 — Ontario Curriculum
+          </p>
         </div>
-        <button class="modal-close w-9 h-9 rounded-full bg-[#1e293b] hover:bg-[#334155] border border-[#334155] text-slate-300 hover:text-white flex items-center justify-center text-base font-bold transition cursor-pointer" data-target="modal-settings">✕</button>
+        <div class="w-[62px] shrink-0"></div>
+      </div>
+
+      <!-- Segmented Navigation Bar: Math Level vs Battle -->
+      <div class="bg-[#0b1220] border border-[#223047] rounded-2xl p-1 grid grid-cols-2 gap-1.5 mb-4">
+        <button type="button" id="tab-settings-math" data-settings-tab="math" class="settings-tab-btn py-2.5 px-3 rounded-xl font-extrabold text-xs sm:text-sm transition cursor-pointer flex items-center justify-center gap-1.5 bg-[#0c4a6e] border-2 border-[#38bdf8] text-white shadow-[0_0_14px_rgba(56,189,248,0.28)]">
+          <span>🪄</span>
+          <span>Math Level</span>
+        </button>
+        <button type="button" id="tab-settings-battle" data-settings-tab="battle" class="settings-tab-btn py-2.5 px-3 rounded-xl font-extrabold text-xs sm:text-sm transition cursor-pointer flex items-center justify-center gap-1.5 text-slate-300 hover:bg-[#182234] border-2 border-transparent">
+          <span>⚔️</span>
+          <span>Battle</span>
+        </button>
       </div>
 
       <div class="flex flex-col gap-3.5 text-sm">
-        <!-- Battle & Math Preferences Card -->
-        <div class="bg-[#182234] border border-[#2b3952] rounded-2xl p-4 flex flex-col gap-3">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label class="flex flex-col gap-1">
-              <span class="text-xs font-extrabold text-slate-300">Hint Pop-up</span>
-              <select id="set-helper-mode" class="p-2.5 rounded-xl border border-[#334155] bg-[#0f172a] text-white font-semibold focus:outline-none focus:border-sky-400">
-                <option value="always">Always Show on New Question</option>
-                <option value="auto">Auto on Mistake (Recommended)</option>
-                <option value="off">Manual Only (Tap 💡 Hint)</option>
-              </select>
-            </label>
+        <!-- TAB 1: MATH LEVEL -->
+        <div id="settings-panel-math" class="flex flex-col gap-3.5">
+          <!-- Quick Grade Level Card (Ontario Curriculum) -->
+          <div class="bg-[#182234] border border-[#2b3952] rounded-2xl p-4 sm:p-5 flex flex-col gap-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-base sm:text-lg font-extrabold text-white leading-tight flex items-center gap-1.5">
+                  <span>🪄</span>
+                  <span>Quick Grade Level</span>
+                </div>
+                <p id="settings-quick-grade-sub" class="text-xs text-slate-300 font-medium mt-0.5">
+                  One tap sets the Ontario math curriculum level for Trainer
+                </p>
+              </div>
+              <span id="settings-auto-adjust-pill" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-950/90 border border-emerald-500/70 text-emerald-300 text-[11px] font-extrabold tracking-wide">
+                <span>🪄</span>
+                <span>Auto-Adjust: ON</span>
+              </span>
+            </div>
 
-            <label class="flex flex-col gap-1">
-              <span class="text-xs font-extrabold text-slate-300">Number Range</span>
-              <select id="set-range" class="p-2.5 rounded-xl border border-[#334155] bg-[#0f172a] text-white font-semibold focus:outline-none focus:border-sky-400">
-                <option value="5">Within 5 (Gentle Start)</option>
-                <option value="10">Within 10 (Grade 1 Core)</option>
-                <option value="bridge10">Bridging 10 (Making 10)</option>
-                <option value="20">Within 20 (Grade 1-2)</option>
-              </select>
-            </label>
+            <div id="quick-grade-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <button type="button" data-grade-id="grade1" class="quick-grade-btn rounded-xl border-2 p-2.5 text-left transition cursor-pointer flex flex-col justify-between">
+                <div class="grade-active-header flex items-center justify-between mb-1 min-h-[18px]">
+                  <span class="grade-active-tag text-[9px] font-extrabold tracking-wider uppercase text-amber-300">ACTIVE</span>
+                  <span class="grade-active-check w-4 h-4 rounded-full bg-amber-400 text-[#1f1600] text-[10px] font-extrabold flex items-center justify-center">✓</span>
+                </div>
+                <div class="font-extrabold text-white text-xs sm:text-sm leading-tight">🌱 Grade 1</div>
+                <div class="text-[11px] font-medium text-slate-300 mt-0.5">(Ages 6–7)</div>
+              </button>
 
-            <label class="flex flex-col gap-1">
-              <span class="text-xs font-extrabold text-slate-300">Question Style</span>
-              <select id="set-style" class="p-2.5 rounded-xl border border-[#334155] bg-[#0f172a] text-white font-semibold focus:outline-none focus:border-sky-400">
-                <option value="mixed">Mixed (Stories + Equations)</option>
-                <option value="story">Story Word Problems</option>
-                <option value="equation">Equations Only</option>
-              </select>
-            </label>
+              <button type="button" data-grade-id="grade2" class="quick-grade-btn rounded-xl border-2 p-2.5 text-left transition cursor-pointer flex flex-col justify-between">
+                <div class="grade-active-header flex items-center justify-between mb-1 min-h-[18px]">
+                  <span class="grade-active-tag hidden text-[9px] font-extrabold tracking-wider uppercase text-amber-300">ACTIVE</span>
+                  <span class="grade-active-check hidden w-4 h-4 rounded-full bg-amber-400 text-[#1f1600] text-[10px] font-extrabold flex items-center justify-center">✓</span>
+                </div>
+                <div class="font-extrabold text-white text-xs sm:text-sm leading-tight">🌿 Grade 2</div>
+                <div class="text-[11px] font-medium text-slate-300 mt-0.5">(Ages 7–8)</div>
+              </button>
 
-            <label class="flex flex-col gap-1">
-              <span class="text-xs font-extrabold text-slate-300">Answer Input</span>
-              <select id="set-input" class="p-2.5 rounded-xl border border-[#334155] bg-[#0f172a] text-white font-semibold focus:outline-none focus:border-sky-400">
-                <option value="moves">4-Move Attack Grid</option>
-                <option value="numpad">Number Pad</option>
-              </select>
-            </label>
+              <button type="button" data-grade-id="grade3" class="quick-grade-btn rounded-xl border-2 p-2.5 text-left transition cursor-pointer flex flex-col justify-between">
+                <div class="grade-active-header flex items-center justify-between mb-1 min-h-[18px]">
+                  <span class="grade-active-tag hidden text-[9px] font-extrabold tracking-wider uppercase text-amber-300">ACTIVE</span>
+                  <span class="grade-active-check hidden w-4 h-4 rounded-full bg-amber-400 text-[#1f1600] text-[10px] font-extrabold flex items-center justify-center">✓</span>
+                </div>
+                <div class="font-extrabold text-white text-xs sm:text-sm leading-tight">⚡ Grade 3</div>
+                <div class="text-[11px] font-medium text-slate-300 mt-0.5">(Ages 8–9)</div>
+              </button>
+
+              <button type="button" data-grade-id="grade4_5" class="quick-grade-btn rounded-xl border-2 p-2.5 text-left transition cursor-pointer flex flex-col justify-between">
+                <div class="grade-active-header flex items-center justify-between mb-1 min-h-[18px]">
+                  <span class="grade-active-tag hidden text-[9px] font-extrabold tracking-wider uppercase text-amber-300">ACTIVE</span>
+                  <span class="grade-active-check hidden w-4 h-4 rounded-full bg-amber-400 text-[#1f1600] text-[10px] font-extrabold flex items-center justify-center">✓</span>
+                </div>
+                <div class="font-extrabold text-white text-xs sm:text-sm leading-tight">🔥 Grade 4–5</div>
+                <div class="text-[11px] font-medium text-slate-300 mt-0.5">(Ages 9–11)</div>
+              </button>
+            </div>
           </div>
 
-          <div class="h-[1px] w-full bg-[#243044]"></div>
+          <!-- Hint Popup, Number Range, Question Style, Answer Input -->
+          <div class="bg-[#182234] border border-[#2b3952] rounded-2xl p-4 flex flex-col gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="flex flex-col gap-1">
+                <span class="text-xs font-extrabold text-slate-300">Hint Pop-up</span>
+                <select id="set-helper-mode" class="p-2.5 rounded-xl border border-[#334155] bg-[#0f172a] text-white font-semibold focus:outline-none focus:border-sky-400">
+                  <option value="always">Always Show on New Question</option>
+                  <option value="auto">Auto on Mistake (Recommended)</option>
+                  <option value="off">Manual Only (Tap 💡 Hint)</option>
+                </select>
+              </label>
 
-          <!-- Catch Nickname Toggle -->
-          <div class="flex items-center justify-between gap-3">
-            <div>
-              <div class="font-extrabold text-white text-sm sm:text-base leading-tight">🏷️ Renaming Pokémon when caught</div>
-              <div class="text-xs text-slate-400 font-medium mt-0.5">Ask to give a nickname right after catching</div>
+              <label class="flex flex-col gap-1">
+                <span class="text-xs font-extrabold text-slate-300">Number Range</span>
+                <select id="set-range" class="p-2.5 rounded-xl border border-[#334155] bg-[#0f172a] text-white font-semibold focus:outline-none focus:border-sky-400">
+                  <option value="5">Within 5 (Gentle Start)</option>
+                  <option value="10">Within 10 (Grade 1 Core)</option>
+                  <option value="bridge10">Bridging 10 (Making 10)</option>
+                  <option value="20">Within 20 (Ontario Grade 1)</option>
+                  <option value="50">Within 50 (Grade 2 Warm-up)</option>
+                  <option value="100">Within 100 (Ontario Grade 2)</option>
+                  <option value="200">Within 200 (Grade 3 Warm-up)</option>
+                  <option value="500">Within 500 (Ontario Grade 3)</option>
+                  <option value="1000">Within 1,000 (Ontario Grade 4)</option>
+                  <option value="10000">Within 10,000 (Ontario Grade 4–5)</option>
+                </select>
+              </label>
+
+              <label class="flex flex-col gap-1">
+                <span class="text-xs font-extrabold text-slate-300">Question Style</span>
+                <select id="set-style" class="p-2.5 rounded-xl border border-[#334155] bg-[#0f172a] text-white font-semibold focus:outline-none focus:border-sky-400">
+                  <option value="mixed">Mixed (Stories + Equations)</option>
+                  <option value="story">Story Word Problems</option>
+                  <option value="equation">Equations Only</option>
+                </select>
+              </label>
+
+              <label class="flex flex-col gap-1">
+                <span class="text-xs font-extrabold text-slate-300">Answer Input</span>
+                <select id="set-input" class="p-2.5 rounded-xl border border-[#334155] bg-[#0f172a] text-white font-semibold focus:outline-none focus:border-sky-400">
+                  <option value="moves">4-Move Attack Grid</option>
+                  <option value="numpad">Number Pad</option>
+                </select>
+              </label>
             </div>
-            <label class="relative inline-flex items-center cursor-pointer shrink-0">
-              <input id="set-rename-on-catch" type="checkbox" class="sr-only peer" checked />
-              <div class="w-12 h-7 bg-[#2a364d] rounded-full peer peer-checked:bg-[#10b981] after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-[22px] after:w-[22px] after:transition-all peer-checked:after:translate-x-5 shadow-inner"></div>
-            </label>
+          </div>
+
+          <!-- Smart Learning Card -->
+          <div class="bg-[#182234] border border-[#2b3952] rounded-2xl p-4 sm:p-5 flex flex-col gap-3.5">
+            <div class="text-lg font-extrabold text-white tracking-tight">Smart Learning</div>
+
+            <!-- Auto-Adjust Difficulty -->
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <div class="font-extrabold text-white text-sm sm:text-base leading-tight">🪄 Auto-Adjust Difficulty</div>
+                <div class="text-xs text-slate-400 font-medium mt-0.5">Levels up when cruising, eases down gently if struggling</div>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                <input id="set-auto-difficulty" type="checkbox" class="sr-only peer" checked />
+                <div class="w-12 h-7 bg-[#2a364d] rounded-full peer peer-checked:bg-[#10b981] after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-[22px] after:w-[22px] after:transition-all peer-checked:after:translate-x-5 shadow-inner"></div>
+              </label>
+            </div>
+
+            <div class="h-[1px] w-full bg-[#243044]"></div>
+
+            <!-- Visual Math Helpers -->
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <div class="font-extrabold text-white text-sm sm:text-base leading-tight">💡 Visual Math Helpers</div>
+                <div class="text-xs text-slate-400 font-medium mt-0.5">Interactive pictures &amp; Hint button — kids pick their favorite style in battle!</div>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                <input id="set-visual-helpers" type="checkbox" class="sr-only peer" checked />
+                <div class="w-12 h-7 bg-[#2a364d] rounded-full peer peer-checked:bg-[#10b981] after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-[22px] after:w-[22px] after:transition-all peer-checked:after:translate-x-5 shadow-inner"></div>
+              </label>
+            </div>
+
+            <div class="h-[1px] w-full bg-[#243044]"></div>
+
+            <!-- "Show Answer" Button 3-Option Selector -->
+            <div class="flex flex-col gap-2.5">
+              <div>
+                <div class="font-extrabold text-white text-sm sm:text-base leading-tight">👀 "Show Answer" Button</div>
+                <div class="text-xs text-slate-400 font-medium mt-0.5">Choose when kids can reveal the answer inside Visual Hints</div>
+              </div>
+              <div id="show-answer-mode-group" class="grid grid-cols-3 gap-2">
+                <button type="button" data-show-mode="after1" class="show-ans-opt-btn rounded-xl border-2 px-2 py-2.5 text-center transition cursor-pointer flex flex-col items-center justify-center">
+                  <span class="text-xs sm:text-sm font-extrabold text-white leading-tight">🎯 After 2nd Try</span>
+                  <span class="text-[11px] font-medium text-slate-300 mt-0.5">Try twice first</span>
+                </button>
+                <button type="button" data-show-mode="always" class="show-ans-opt-btn rounded-xl border-2 px-2 py-2.5 text-center transition cursor-pointer flex flex-col items-center justify-center">
+                  <span class="text-xs sm:text-sm font-extrabold text-white leading-tight">💡 Always</span>
+                  <span class="text-[11px] font-medium text-slate-300 mt-0.5">Anytime</span>
+                </button>
+                <button type="button" data-show-mode="off" class="show-ans-opt-btn rounded-xl border-2 px-2 py-2.5 text-center transition cursor-pointer flex flex-col items-center justify-center">
+                  <span class="text-xs sm:text-sm font-extrabold text-white leading-tight">🚫 Off</span>
+                  <span class="text-[11px] font-medium text-slate-300 mt-0.5">Hint only</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
-        <!-- Smart Learning Card (Styled after screenshot) -->
-        <div class="bg-[#182234] border border-[#2b3952] rounded-2xl p-4 sm:p-5 flex flex-col gap-3.5">
-          <div class="text-lg font-extrabold text-white tracking-tight">Smart Learning</div>
+        <!-- TAB 2: BATTLE -->
+        <div id="settings-panel-battle" class="hidden flex flex-col gap-3.5">
+          <div class="bg-[#182234] border border-[#2b3952] rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
+            <div class="text-lg font-extrabold text-white tracking-tight">Battle &amp; Rewards</div>
 
-          <!-- Auto-Adjust Difficulty -->
-          <div class="flex items-center justify-between gap-3">
-            <div>
-              <div class="font-extrabold text-white text-sm sm:text-base leading-tight">🚀 Auto-Adjust Difficulty</div>
-              <div class="text-xs text-slate-400 font-medium mt-0.5">Levels up when cruising, eases down gently if struggling</div>
+            <!-- Milestone Burst Reward Toggle -->
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <div class="font-extrabold text-white text-sm sm:text-base leading-tight">🎁 Milestone Burst Reward</div>
+                <div class="text-xs text-slate-400 font-medium mt-0.5">Award bonus Poké Balls every 10 correct answers</div>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                <input id="set-milestone-burst" type="checkbox" class="sr-only peer" checked />
+                <div class="w-12 h-7 bg-[#2a364d] rounded-full peer peer-checked:bg-[#10b981] after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-[22px] after:w-[22px] after:transition-all peer-checked:after:translate-x-5 shadow-inner"></div>
+              </label>
             </div>
-            <label class="relative inline-flex items-center cursor-pointer shrink-0">
-              <input id="set-auto-difficulty" type="checkbox" class="sr-only peer" checked />
-              <div class="w-12 h-7 bg-[#2a364d] rounded-full peer peer-checked:bg-[#10b981] after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-[22px] after:w-[22px] after:transition-all peer-checked:after:translate-x-5 shadow-inner"></div>
-            </label>
+
+            <div class="h-[1px] w-full bg-[#243044]"></div>
+
+            <!-- Catch Nickname Toggle -->
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <div class="font-extrabold text-white text-sm sm:text-base leading-tight">🏷️ Renaming Pokémon when caught</div>
+                <div class="text-xs text-slate-400 font-medium mt-0.5">Ask to give a nickname right after catching</div>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                <input id="set-rename-on-catch" type="checkbox" class="sr-only peer" checked />
+                <div class="w-12 h-7 bg-[#2a364d] rounded-full peer peer-checked:bg-[#10b981] after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-[22px] after:w-[22px] after:transition-all peer-checked:after:translate-x-5 shadow-inner"></div>
+              </label>
+            </div>
           </div>
 
-          <div class="h-[1px] w-full bg-[#243044]"></div>
-
-          <!-- Visual Math Helpers -->
-          <div class="flex items-center justify-between gap-3">
+          <!-- Profile Management / Delete Active Profile -->
+          <div class="bg-[#182234] border border-rose-500/35 rounded-2xl p-4 flex items-center justify-between gap-3">
             <div>
-              <div class="font-extrabold text-white text-sm sm:text-base leading-tight">💡 Visual Math Helpers</div>
-              <div class="text-xs text-slate-400 font-medium mt-0.5">Interactive pictures & Hint button — kids pick their favorite style in battle!</div>
+              <div class="font-extrabold text-rose-300 text-sm">Delete Kid Profile</div>
+              <div id="settings-delete-profile-hint" class="text-xs text-slate-400 mt-0.5">Remove this profile and its save data</div>
             </div>
-            <label class="relative inline-flex items-center cursor-pointer shrink-0">
-              <input id="set-visual-helpers" type="checkbox" class="sr-only peer" checked />
-              <div class="w-12 h-7 bg-[#2a364d] rounded-full peer peer-checked:bg-[#10b981] after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-[22px] after:w-[22px] after:transition-all peer-checked:after:translate-x-5 shadow-inner"></div>
-            </label>
-          </div>
-
-          <div class="h-[1px] w-full bg-[#243044]"></div>
-
-          <!-- "Show Answer" Button 3-Option Selector -->
-          <div class="flex flex-col gap-2.5">
-            <div>
-              <div class="font-extrabold text-white text-sm sm:text-base leading-tight">👀 "Show Answer" Button</div>
-              <div class="text-xs text-slate-400 font-medium mt-0.5">Choose when kids can reveal the answer inside Visual Hints</div>
-            </div>
-            <div id="show-answer-mode-group" class="grid grid-cols-3 gap-2">
-              <button type="button" data-show-mode="after1" class="show-ans-opt-btn rounded-xl border-2 px-2 py-2.5 text-center transition cursor-pointer flex flex-col items-center justify-center">
-                <span class="text-xs sm:text-sm font-extrabold text-white leading-tight">🎯 After 2nd Try</span>
-                <span class="text-[11px] font-medium text-slate-300 mt-0.5">Try twice first</span>
-              </button>
-              <button type="button" data-show-mode="always" class="show-ans-opt-btn rounded-xl border-2 px-2 py-2.5 text-center transition cursor-pointer flex flex-col items-center justify-center">
-                <span class="text-xs sm:text-sm font-extrabold text-white leading-tight">💡 Always</span>
-                <span class="text-[11px] font-medium text-slate-300 mt-0.5">Anytime</span>
-              </button>
-              <button type="button" data-show-mode="off" class="show-ans-opt-btn rounded-xl border-2 px-2 py-2.5 text-center transition cursor-pointer flex flex-col items-center justify-center">
-                <span class="text-xs sm:text-sm font-extrabold text-white leading-tight">🚫 Off</span>
-                <span class="text-[11px] font-medium text-slate-300 mt-0.5">Hint only</span>
-              </button>
-            </div>
+            <button type="button" id="btn-settings-delete-profile" class="px-3.5 py-2 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-white font-extrabold text-xs shadow transition cursor-pointer shrink-0">
+              🗑️ Delete
+            </button>
           </div>
         </div>
 
