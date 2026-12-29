@@ -40,6 +40,8 @@ const ONTARIO_GRADE_CURRICULUM = {
   }
 };
 
+const ONTARIO_GRADE_ORDER = ['grade1', 'grade2', 'grade3', 'grade4_5'];
+
 function getRangeMaxTotal(range, gradeId) {
   const map = {
     '5': 5,

@@ -55,18 +55,35 @@ function submitAnswer(chosenVal, chosenMoveName = null) {
     p.stats.concepts[q.concept].right++;
     p.stats.strategies[q.strategy].right++;
 
+    let autoDifficultyNote = '';
     if (!state.mistakeOnCurrent) {
       p.streak++;
       state.gymProgressStreak++;
       state.consecutiveWrongQuestions = 0;
 
-      // Auto Adjust Difficulty: step up range within current Ontario grade level after 6 consecutive clean solves
+      // Auto Adjust Difficulty: step up range, and advance to the next Ontario grade level at the top of a ladder
       if (p.settings.autoDifficulty && p.streak > 0 && p.streak % 6 === 0) {
-        const gradeMeta = ONTARIO_GRADE_CURRICULUM[p.settings.gradeLevel] || ONTARIO_GRADE_CURRICULUM.grade1;
+        const currentGradeId = ONTARIO_GRADE_CURRICULUM[p.settings.gradeLevel] ? p.settings.gradeLevel : 'grade1';
+        const gradeMeta = ONTARIO_GRADE_CURRICULUM[currentGradeId];
         const ladder = gradeMeta.ranges;
         const idx = ladder.indexOf(p.settings.range);
+
         if (idx >= 0 && idx < ladder.length - 1) {
           p.settings.range = ladder[idx + 1];
+          autoDifficultyNote = ` 📈 Difficulty up (${gradeMeta.label} • Up to ${p.settings.range})!`;
+        } else if (idx === ladder.length - 1) {
+          const gradeIdx = ONTARIO_GRADE_ORDER.indexOf(currentGradeId);
+          if (gradeIdx >= 0 && gradeIdx < ONTARIO_GRADE_ORDER.length - 1) {
+            const nextGradeId = ONTARIO_GRADE_ORDER[gradeIdx + 1];
+            const nextGradeMeta = ONTARIO_GRADE_CURRICULUM[nextGradeId];
+            p.settings.gradeLevel = nextGradeId;
+            // Skip duplicate boundary range (e.g., Grade 1 '20' -> Grade 2 '50') so progression feels continuous
+            const nextRange = (nextGradeMeta.ranges[0] === p.settings.range && nextGradeMeta.ranges.length > 1)
+              ? nextGradeMeta.ranges[1]
+              : nextGradeMeta.ranges[0];
+            p.settings.range = nextRange;
+            autoDifficultyNote = ` 🎓 Level Up! Advanced to ${nextGradeMeta.label} (Up to ${nextRange})!`;
+          }
         }
       }
     }
@@ -100,9 +117,9 @@ function submitAnswer(chosenVal, chosenMoveName = null) {
         : '';
 
     setNarration(
-      isStreak
+      (isStreak
         ? `${p.streak}x Streak! ${pName} used ${usedMove} for ${dmg} DMG!${effNote}`
-        : `${pName} used ${usedMove} and dealt ${dmg} DMG!${effNote}`,
+        : `${pName} used ${usedMove} and dealt ${dmg} DMG!${effNote}`) + autoDifficultyNote,
       'emerald'
     );
 
@@ -204,13 +221,27 @@ function submitAnswer(chosenVal, chosenMoveName = null) {
     state.gymProgressStreak = 0;
     if (!state.mistakeOnCurrent) {
       state.consecutiveWrongQuestions = (state.consecutiveWrongQuestions || 0) + 1;
-      // Auto Adjust Difficulty: step down range within current Ontario grade level after 2 consecutive questions with mistakes
+      // Auto Adjust Difficulty: step down range, or step back to previous Ontario grade level if at the bottom of a ladder
       if (p.settings.autoDifficulty && state.consecutiveWrongQuestions >= 2) {
-        const gradeMeta = ONTARIO_GRADE_CURRICULUM[p.settings.gradeLevel] || ONTARIO_GRADE_CURRICULUM.grade1;
+        const currentGradeId = ONTARIO_GRADE_CURRICULUM[p.settings.gradeLevel] ? p.settings.gradeLevel : 'grade1';
+        const gradeMeta = ONTARIO_GRADE_CURRICULUM[currentGradeId];
         const ladder = gradeMeta.ranges;
         const idx = ladder.indexOf(p.settings.range);
+
         if (idx > 0) {
           p.settings.range = ladder[idx - 1];
+        } else if (idx === 0) {
+          const gradeIdx = ONTARIO_GRADE_ORDER.indexOf(currentGradeId);
+          if (gradeIdx > 0) {
+            const prevGradeId = ONTARIO_GRADE_ORDER[gradeIdx - 1];
+            const prevGradeMeta = ONTARIO_GRADE_CURRICULUM[prevGradeId];
+            p.settings.gradeLevel = prevGradeId;
+            // Step back to the highest distinct range of the previous grade
+            const prevTopRange = prevGradeMeta.ranges[prevGradeMeta.ranges.length - 1];
+            p.settings.range = (prevTopRange === p.settings.range && prevGradeMeta.ranges.length > 1)
+              ? prevGradeMeta.ranges[prevGradeMeta.ranges.length - 2]
+              : prevTopRange;
+          }
         }
         state.consecutiveWrongQuestions = 0;
       }
@@ -1086,4 +1117,3 @@ function nextQuestion() {
   state.currentQ = generateProblem();
   renderQuestion();
 }
-
