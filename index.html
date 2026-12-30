@@ -344,8 +344,8 @@
         <div id="starter-grid" class="grid grid-cols-3 sm:grid-cols-5 gap-2 mb-5"></div>
 
         <div class="flex flex-col sm:flex-row gap-2">
-          <button id="btn-start-grade1" class="flex-1 py-2.5 px-3 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl border-2 border-[#2b3440] cursor-pointer">Grade 1 (Within 10)</button>
-          <button id="btn-start-grade2" class="flex-1 py-2.5 px-3 bg-sky-500 hover:bg-sky-600 text-white font-bold rounded-xl border-2 border-[#2b3440] cursor-pointer">Grade 2 (Within 20)</button>
+          <button id="btn-start-grade1" class="flex-1 py-2.5 px-3 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl border-2 border-[#2b3440] cursor-pointer">Grade 1 (Within 5)</button>
+          <button id="btn-start-grade2" class="flex-1 py-2.5 px-3 bg-sky-500 hover:bg-sky-600 text-white font-bold rounded-xl border-2 border-[#2b3440] cursor-pointer">Grade 2 (Within 50)</button>
           <button id="btn-start-skillcheck" class="flex-1 py-2.5 px-3 bg-amber-400 hover:bg-amber-300 text-[#2b1f00] font-bold rounded-xl border-2 border-[#2b3440] cursor-pointer">30s Skill Check</button>
         </div>
       </div>
@@ -728,19 +728,50 @@
 
   <!-- Parent Progress Modal -->
   <div id="modal-progress" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4">
-    <div class="w-full max-w-lg bg-[#111827] border-2 border-[#2a364d] rounded-2xl shadow-2xl p-4 sm:p-6 max-h-[92vh] overflow-y-auto text-slate-100 anim-pop">
-      <div class="flex items-center justify-between mb-4">
-        <div class="flex items-center gap-2">
-          <span class="text-xl">📊</span>
-          <h3 class="font-pixel text-xs sm:text-sm text-white tracking-wider">PARENT PROGRESS</h3>
+    <div class="w-full max-w-2xl bg-[#111827] border-2 border-[#2a364d] rounded-2xl shadow-2xl p-4 sm:p-6 max-h-[92vh] overflow-y-auto text-slate-100 anim-pop">
+      <!-- Top Header -->
+      <div class="flex items-center justify-between gap-2 mb-4">
+        <button type="button" class="modal-close px-3 py-1.5 rounded-xl bg-[#1e293b] hover:bg-[#334155] border border-[#334155] text-xs font-extrabold text-slate-200 transition cursor-pointer shrink-0" data-target="modal-progress">
+          ← Back
+        </button>
+        <div class="text-center min-w-0 flex-1">
+          <h3 id="progress-profile-title" class="text-lg sm:text-xl font-extrabold text-white tracking-tight truncate">
+            📊 Trainer's Progress
+          </h3>
         </div>
-        <button class="modal-close w-9 h-9 rounded-full bg-[#1e293b] hover:bg-[#334155] border border-[#334155] text-slate-300 hover:text-white flex items-center justify-center text-base font-bold transition cursor-pointer" data-target="modal-progress">✕</button>
+        <div class="w-[62px] shrink-0"></div>
       </div>
-      <div id="progress-summary" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-5 text-center"></div>
-      <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">Operation Structures</h4>
-      <div id="progress-concepts" class="flex flex-col gap-2 mb-5"></div>
-      <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">Mental Math Strategies</h4>
-      <div id="progress-strategies" class="flex flex-col gap-2"></div>
+
+      <!-- Segmented Tabs: Overview | Math Skills | Pokémon & Badges -->
+      <div class="bg-[#0b1220] border border-[#223047] rounded-2xl p-1 grid grid-cols-3 gap-1.5 mb-4">
+        <button type="button" id="tab-progress-overview" data-progress-tab="overview" class="progress-tab-btn py-2 px-2 sm:px-3 rounded-xl font-extrabold text-xs sm:text-sm transition cursor-pointer flex items-center justify-center gap-1.5 bg-[#0c4a6e] border-2 border-[#38bdf8] text-white shadow-[0_0_14px_rgba(56,189,248,0.28)]">
+          <span>📋</span>
+          <span>Overview</span>
+        </button>
+        <button type="button" id="tab-progress-skills" data-progress-tab="skills" class="progress-tab-btn py-2 px-2 sm:px-3 rounded-xl font-extrabold text-xs sm:text-sm transition cursor-pointer flex items-center justify-center gap-1.5 text-slate-300 hover:bg-[#182234] border-2 border-transparent">
+          <span>🧠</span>
+          <span>Math Skills</span>
+        </button>
+        <button type="button" id="tab-progress-pokemon" data-progress-tab="pokemon" class="progress-tab-btn py-2 px-2 sm:px-3 rounded-xl font-extrabold text-xs sm:text-sm transition cursor-pointer flex items-center justify-center gap-1.5 text-slate-300 hover:bg-[#182234] border-2 border-transparent">
+          <span>🏅</span>
+          <span class="truncate">Pokémon &amp; Badges</span>
+        </button>
+      </div>
+
+      <!-- TAB 1: OVERVIEW -->
+      <div id="progress-panel-overview" class="flex flex-col gap-3.5">
+        <div id="progress-overview-content" class="flex flex-col gap-3.5"></div>
+      </div>
+
+      <!-- TAB 2: MATH SKILLS -->
+      <div id="progress-panel-skills" class="hidden flex flex-col gap-3.5">
+        <div id="progress-skills-content" class="flex flex-col gap-3.5"></div>
+      </div>
+
+      <!-- TAB 3: POKÉMON & BADGES -->
+      <div id="progress-panel-pokemon" class="hidden flex flex-col gap-3.5">
+        <div id="progress-pokemon-content" class="flex flex-col gap-3.5"></div>
+      </div>
     </div>
   </div>
 
