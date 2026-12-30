@@ -34,6 +34,60 @@ function showRewardDropBanner(itemsText) {
   }, 5000);
 }
 
+function recordSkillAttempt(p, q, chosenVal, isCorrect) {
+  if (!p || !p.stats || !q) return;
+  if (!p.stats.skillBreakdown) p.stats.skillBreakdown = {};
+  const cat = q.skillCategory || 'addition';
+  const sub = q.skillSubcategory || q.conceptLabel || 'General Practice';
+
+  if (!p.stats.skillBreakdown[cat]) {
+    p.stats.skillBreakdown[cat] = { right: 0, total: 0, subs: {} };
+  }
+  const catNode = p.stats.skillBreakdown[cat];
+  catNode.total++;
+  if (isCorrect) catNode.right++;
+
+  if (!catNode.subs[sub]) {
+    catNode.subs[sub] = { right: 0, total: 0 };
+  }
+  catNode.subs[sub].total++;
+  if (isCorrect) catNode.subs[sub].right++;
+
+  if (p.streak > (p.stats.bestStreak || 0)) {
+    p.stats.bestStreak = p.streak;
+  }
+
+  const todayKey = new Date().toISOString().slice(0, 10);
+  if (!p.stats.dailyLog) p.stats.dailyLog = {};
+  if (!p.stats.dailyLog[todayKey]) p.stats.dailyLog[todayKey] = { right: 0, total: 0 };
+  p.stats.dailyLog[todayKey].total++;
+  if (isCorrect) p.stats.dailyLog[todayKey].right++;
+
+  const sess = ensureActiveSession(p);
+  if (sess) {
+    sess.lastActiveAt = Date.now();
+    sess.answered = (sess.answered || 0) + 1;
+    if (isCorrect) sess.correct = (sess.correct || 0) + 1;
+    const curTierInfo = getTierInfoForSettings(p.settings?.gradeLevel || 'grade1', p.settings?.range || '20');
+    sess.endTier = curTierInfo.tier;
+    sess.gradeLabel = curTierInfo.gradeLabel;
+  }
+
+  if (!Array.isArray(p.stats.recentActivity)) p.stats.recentActivity = [];
+  p.stats.recentActivity.unshift({
+    eq: q.equationText || q.promptText,
+    answer: String(q.answer),
+    chosen: String(chosenVal),
+    correct: isCorrect,
+    category: cat,
+    subcategory: sub,
+    ts: Date.now()
+  });
+  if (p.stats.recentActivity.length > 15) {
+    p.stats.recentActivity.length = 15;
+  }
+}
+
 function submitAnswer(chosenVal, chosenMoveName = null) {
   if (state.busy || !state.currentQ) return;
   const p = getActiveProfile();
@@ -56,37 +110,69 @@ function submitAnswer(chosenVal, chosenMoveName = null) {
     p.stats.strategies[q.strategy].right++;
 
     let autoDifficultyNote = '';
+    if (!Array.isArray(p.recentResults)) p.recentResults = [];
     if (!state.mistakeOnCurrent) {
       p.streak++;
       state.gymProgressStreak++;
       state.consecutiveWrongQuestions = 0;
 
-      // Auto Adjust Difficulty: step up range, and advance to the next Ontario grade level at the top of a ladder
-      if (p.settings.autoDifficulty && p.streak > 0 && p.streak % 6 === 0) {
+      // Record first-try success in a smooth 8-question rolling accuracy window
+      p.recentResults.push(true);
+      if (p.recentResults.length > 8) p.recentResults.shift();
+
+      const winTotal = p.recentResults.length;
+      const winCorrect = p.recentResults.filter(Boolean).length;
+      const winAcc = winTotal > 0 ? (winCorrect / winTotal) : 0;
+
+      // Gentle ramp: step up once at least 6 questions in the current tier are answered with >= 80% accuracy
+      if (p.settings.autoDifficulty && winTotal >= 6 && winAcc >= 0.80) {
         const currentGradeId = ONTARIO_GRADE_CURRICULUM[p.settings.gradeLevel] ? p.settings.gradeLevel : 'grade1';
         const gradeMeta = ONTARIO_GRADE_CURRICULUM[currentGradeId];
         const ladder = gradeMeta.ranges;
         const idx = ladder.indexOf(p.settings.range);
+        const sPct = Math.round(winAcc * 100);
 
+        const prevTierInfo = getTierInfoForSettings(currentGradeId, p.settings.range);
         if (idx >= 0 && idx < ladder.length - 1) {
           p.settings.range = ladder[idx + 1];
-          autoDifficultyNote = ` 📈 Difficulty up (${gradeMeta.label} • Up to ${p.settings.range})!`;
+          p.recentResults = [];
+          const newTierInfo = getTierInfoForSettings(currentGradeId, p.settings.range);
+          recordLevelMilestone(p, {
+            fromTier: prevTierInfo.tier,
+            toTier: newTierInfo.tier,
+            gradeId: currentGradeId,
+            range: p.settings.range,
+            reason: `Steady mastery: ${winCorrect}/${winTotal} correct (${sPct}%) in rolling window`,
+            type: 'auto'
+          });
+          autoDifficultyNote = ` 📈 Great mastery! Stepped up to ${gradeMeta.label} (${newTierInfo.title.split('—')[1]?.trim() || 'Up to ' + p.settings.range})!`;
         } else if (idx === ladder.length - 1) {
           const gradeIdx = ONTARIO_GRADE_ORDER.indexOf(currentGradeId);
           if (gradeIdx >= 0 && gradeIdx < ONTARIO_GRADE_ORDER.length - 1) {
             const nextGradeId = ONTARIO_GRADE_ORDER[gradeIdx + 1];
             const nextGradeMeta = ONTARIO_GRADE_CURRICULUM[nextGradeId];
             p.settings.gradeLevel = nextGradeId;
+            p.recentResults = [];
             // Skip duplicate boundary range (e.g., Grade 1 '20' -> Grade 2 '50') so progression feels continuous
             const nextRange = (nextGradeMeta.ranges[0] === p.settings.range && nextGradeMeta.ranges.length > 1)
               ? nextGradeMeta.ranges[1]
               : nextGradeMeta.ranges[0];
             p.settings.range = nextRange;
-            autoDifficultyNote = ` 🎓 Level Up! Advanced to ${nextGradeMeta.label} (Up to ${nextRange})!`;
+            const newTierInfo = getTierInfoForSettings(nextGradeId, nextRange);
+            recordLevelMilestone(p, {
+              fromTier: prevTierInfo.tier,
+              toTier: newTierInfo.tier,
+              gradeId: nextGradeId,
+              range: nextRange,
+              reason: `Mastered ${gradeMeta.label} (${winCorrect}/${winTotal} correct, ${sPct}%) — unlocked Fractions & ${nextGradeMeta.label}!`,
+              type: 'auto'
+            });
+            autoDifficultyNote = ` 🎓 Level Up! Advanced to ${nextGradeMeta.label} (Fractions unlocked, Up to ${nextRange})!`;
           }
         }
       }
     }
+    recordSkillAttempt(p, q, chosenVal, true);
     const isStreak = p.streak >= 3;
     const streakBonus = isStreak ? 1.25 : 1.0;
     const calc = calculateBattleDamage({
@@ -218,29 +304,60 @@ function submitAnswer(chosenVal, chosenMoveName = null) {
   } else {
     sfx.gentleMiss();
     p.streak = 0;
+    recordSkillAttempt(p, q, chosenVal, false);
     state.gymProgressStreak = 0;
+    if (!Array.isArray(p.recentResults)) p.recentResults = [];
     if (!state.mistakeOnCurrent) {
       state.consecutiveWrongQuestions = (state.consecutiveWrongQuestions || 0) + 1;
-      // Auto Adjust Difficulty: step down range, or step back to previous Ontario grade level if at the bottom of a ladder
-      if (p.settings.autoDifficulty && state.consecutiveWrongQuestions >= 2) {
+      p.recentResults.push(false);
+      if (p.recentResults.length > 8) p.recentResults.shift();
+
+      const winTotal = p.recentResults.length;
+      const winCorrect = p.recentResults.filter(Boolean).length;
+      const winAcc = winTotal > 0 ? (winCorrect / winTotal) : 1;
+
+      // Smooth accuracy window for stepping down: ease down gently after >= 6 questions in the tier with <= 40% accuracy (or 4 consecutive misses)
+      if (p.settings.autoDifficulty && ((winTotal >= 6 && winAcc <= 0.40) || state.consecutiveWrongQuestions >= 4)) {
         const currentGradeId = ONTARIO_GRADE_CURRICULUM[p.settings.gradeLevel] ? p.settings.gradeLevel : 'grade1';
         const gradeMeta = ONTARIO_GRADE_CURRICULUM[currentGradeId];
         const ladder = gradeMeta.ranges;
         const idx = ladder.indexOf(p.settings.range);
+        const prevTierInfo = getTierInfoForSettings(currentGradeId, p.settings.range);
+        const sPct = Math.round(winAcc * 100);
 
         if (idx > 0) {
           p.settings.range = ladder[idx - 1];
+          p.recentResults = [];
+          const newTierInfo = getTierInfoForSettings(currentGradeId, p.settings.range);
+          recordLevelMilestone(p, {
+            fromTier: prevTierInfo.tier,
+            toTier: newTierInfo.tier,
+            gradeId: currentGradeId,
+            range: p.settings.range,
+            reason: `Eased down gently to ${newTierInfo.gradeLabel} (Up to ${p.settings.range}) after ${winCorrect}/${winTotal} (${sPct}%) for confidence building`,
+            type: 'auto_down'
+          });
         } else if (idx === 0) {
           const gradeIdx = ONTARIO_GRADE_ORDER.indexOf(currentGradeId);
           if (gradeIdx > 0) {
             const prevGradeId = ONTARIO_GRADE_ORDER[gradeIdx - 1];
             const prevGradeMeta = ONTARIO_GRADE_CURRICULUM[prevGradeId];
             p.settings.gradeLevel = prevGradeId;
+            p.recentResults = [];
             // Step back to the highest distinct range of the previous grade
             const prevTopRange = prevGradeMeta.ranges[prevGradeMeta.ranges.length - 1];
             p.settings.range = (prevTopRange === p.settings.range && prevGradeMeta.ranges.length > 1)
               ? prevGradeMeta.ranges[prevGradeMeta.ranges.length - 2]
               : prevTopRange;
+            const newTierInfo = getTierInfoForSettings(prevGradeId, p.settings.range);
+            recordLevelMilestone(p, {
+              fromTier: prevTierInfo.tier,
+              toTier: newTierInfo.tier,
+              gradeId: prevGradeId,
+              range: p.settings.range,
+              reason: `Eased down gently to ${newTierInfo.gradeLabel} (Up to ${p.settings.range}) after ${winCorrect}/${winTotal} (${sPct}%) for confidence building`,
+              type: 'auto_down'
+            });
           }
         }
         state.consecutiveWrongQuestions = 0;

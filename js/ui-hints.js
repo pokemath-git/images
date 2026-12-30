@@ -308,6 +308,11 @@ function openHintModal() {
 
   if (p && p.stats && !state.hintCountedForCurrentQ) {
     p.stats.hintsUsed = (p.stats.hintsUsed || 0) + 1;
+    const sess = ensureActiveSession(p);
+    if (sess) {
+      sess.hints = (sess.hints || 0) + 1;
+      sess.lastActiveAt = Date.now();
+    }
     state.hintCountedForCurrentQ = true;
     saveData();
   }

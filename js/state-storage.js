@@ -118,10 +118,96 @@ function getDisplayName(pk) {
   return (pk.nickname && pk.nickname.trim()) ? pk.nickname.trim() : pk.name;
 }
 
+const DIFFICULTY_TIERS = [
+  { tier: 1, gradeId: 'grade1', gradeLabel: 'Grade 1', range: '5',        title: 'Grade 1 — Gentle Start',   desc: 'Addition & subtraction within 5 & missing-number warm-ups' },
+  { tier: 2, gradeId: 'grade1', gradeLabel: 'Grade 1', range: '10',       title: 'Grade 1 — Core',           desc: 'Facts within 10, comparisons & nickels/dimes coins' },
+  { tier: 3, gradeId: 'grade1', gradeLabel: 'Grade 1', range: 'bridge10', title: 'Grade 1 — Bridging 10',    desc: 'Making 10 strategies, whole-hour clocks & coins up to 50¢' },
+  { tier: 4, gradeId: 'grade1', gradeLabel: 'Grade 1+',range: '20',       title: 'Grade 1 — Confident',      desc: 'Addition & subtraction mastery within 20 & half-hour clocks' },
+  { tier: 5, gradeId: 'grade2', gradeLabel: 'Grade 2', range: '50',       title: 'Grade 2 — Warm-up',        desc: 'Unlocks Fractions (halves, thirds, fourths), sums to 50 & equal groups' },
+  { tier: 6, gradeId: 'grade2', gradeLabel: 'Grade 2', range: '100',      title: 'Grade 2 — Core',           desc: 'Numbers to 100, unit fractions, times tables to 5×5 & quarter-hours' },
+  { tier: 7, gradeId: 'grade3', gradeLabel: 'Grade 3', range: '200',      title: 'Grade 3 — Warm-up',        desc: 'Multi-digit math to 200, unit & non-unit fractions & making change' },
+  { tier: 8, gradeId: 'grade3', gradeLabel: 'Grade 3', range: '500',      title: 'Grade 3 — Core',           desc: 'Numbers to 500, multiplication/division to 7×7 & 5-min clocks' },
+  { tier: 9, gradeId: 'grade4_5', gradeLabel: 'Grade 4–5', range: '1000', title: 'Grade 4 — Core',           desc: 'Numbers to 1,000, facts to 12×12 & equivalent fractions' },
+  { tier: 10, gradeId: 'grade4_5', gradeLabel: 'Grade 4–5', range: '10000', title: 'Grade 4–5 — Mastery',    desc: 'Numbers to 10,000, multi-step operations & fraction sums' }
+];
+
+function getTierInfoForSettings(gradeId, range) {
+  const exact = DIFFICULTY_TIERS.find(t => t.gradeId === gradeId && t.range === String(range));
+  if (exact) return exact;
+  const byRange = DIFFICULTY_TIERS.find(t => t.range === String(range));
+  if (byRange) return byRange;
+  const byGrade = DIFFICULTY_TIERS.find(t => t.gradeId === gradeId);
+  return byGrade || DIFFICULTY_TIERS[0];
+}
+
+function getTierStepLabel(tierNum) {
+  const t = DIFFICULTY_TIERS.find(x => x.tier === tierNum) || DIFFICULTY_TIERS[0];
+  return `${t.gradeLabel} (T${t.tier})`;
+}
+
+function formatJourneyTimestamp(ts) {
+  const d = new Date(ts || Date.now());
+  const datePart = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const timePart = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+  return `${datePart}, ${timePart}`;
+}
+
+function recordLevelMilestone(profile, { fromTier, toTier, gradeId, range, reason, type = 'auto', ts = Date.now() }) {
+  if (!profile) return;
+  if (!profile.stats) profile.stats = createEmptyStats();
+  if (!Array.isArray(profile.stats.levelMilestones)) profile.stats.levelMilestones = [];
+  const targetTier = toTier || getTierInfoForSettings(gradeId, range).tier;
+  const targetMeta = DIFFICULTY_TIERS.find(t => t.tier === targetTier) || DIFFICULTY_TIERS[0];
+  profile.stats.levelMilestones.unshift({
+    id: 'ms_' + ts + '_' + Math.floor(Math.random() * 10000),
+    fromTier: fromTier || null,
+    toTier: targetTier,
+    gradeLabel: targetMeta.gradeLabel,
+    reason: reason || `Level set to ${targetMeta.gradeLabel}`,
+    type,
+    ts
+  });
+  if (profile.stats.levelMilestones.length > 25) {
+    profile.stats.levelMilestones.length = 25;
+  }
+}
+
+function ensureActiveSession(profile) {
+  if (!profile) return null;
+  if (!profile.stats) profile.stats = createEmptyStats();
+  if (!Array.isArray(profile.stats.sessions)) profile.stats.sessions = [];
+  const now = Date.now();
+  const SESSION_GAP_MS = 30 * 60 * 1000; // New session after 30 minutes of inactivity
+  let latest = profile.stats.sessions[0];
+  const curTierInfo = getTierInfoForSettings(profile.settings?.gradeLevel || 'grade1', profile.settings?.range || '20');
+
+  if (!latest || (now - (latest.lastActiveAt || latest.startedAt || 0)) > SESSION_GAP_MS) {
+    latest = {
+      id: 'sess_' + now + '_' + Math.floor(Math.random() * 10000),
+      startedAt: now,
+      lastActiveAt: now,
+      startTier: curTierInfo.tier,
+      endTier: curTierInfo.tier,
+      gradeLabel: curTierInfo.gradeLabel,
+      answered: 0,
+      correct: 0,
+      hints: 0,
+      answersShown: 0
+    };
+    profile.stats.sessions.unshift(latest);
+    if (profile.stats.sessions.length > 20) {
+      profile.stats.sessions.length = 20;
+    }
+  }
+  return latest;
+}
+
+
 function createEmptyStats() {
   return {
     totalAnswered: 0,
     totalCorrect: 0,
+    bestStreak: 0,
     hintsUsed: 0,
     answersShown: 0,
     concepts: {
@@ -142,7 +228,13 @@ function createEmptyStats() {
       equalGroups: { label: 'Equal Groups & Arrays', right: 0, total: 0 },
       fractionModels: { label: 'Fraction Parts & Halves', right: 0, total: 0 },
       general: { label: 'General Number Sense', right: 0, total: 0 }
-    }
+    },
+    baselineGradeId: 'grade1',
+    baselineTier: 2,
+    sessions: [],
+    levelMilestones: [],
+    recentActivity: [],
+    dailyLog: {}
   };
 }
 
@@ -179,6 +271,9 @@ function migrateProfile(profile) {
   if (!profile.stats) profile.stats = createEmptyStats();
   if (typeof profile.stats.hintsUsed !== 'number') profile.stats.hintsUsed = 0;
   if (typeof profile.stats.answersShown !== 'number') profile.stats.answersShown = 0;
+  if (typeof profile.stats.bestStreak !== 'number') profile.stats.bestStreak = profile.streak || 0;
+  if (!Array.isArray(profile.stats.recentActivity)) profile.stats.recentActivity = [];
+  if (!profile.stats.dailyLog || typeof profile.stats.dailyLog !== 'object') profile.stats.dailyLog = {};
   if (!profile.stats.concepts.money) profile.stats.concepts.money = { label: 'Money & Financial Literacy', right: 0, total: 0 };
   if (!profile.stats.concepts.time) profile.stats.concepts.time = { label: 'Telling Time', right: 0, total: 0 };
   if (!profile.stats.concepts.multiplication) profile.stats.concepts.multiplication = { label: 'Multiplication', right: 0, total: 0 };
@@ -234,6 +329,24 @@ function migrateProfile(profile) {
     profile.selectedBall = 'poke_ball';
   }
 
+  if (!Array.isArray(profile.stats.sessions)) profile.stats.sessions = [];
+  if (!Array.isArray(profile.stats.levelMilestones)) profile.stats.levelMilestones = [];
+  const initTierInfo = getTierInfoForSettings(profile.settings.gradeLevel, profile.settings.range);
+  if (!profile.stats.baselineGradeId) profile.stats.baselineGradeId = initTierInfo.gradeId;
+  if (typeof profile.stats.baselineTier !== 'number') profile.stats.baselineTier = initTierInfo.tier;
+  if (profile.stats.levelMilestones.length === 0) {
+    const gMeta = ONTARIO_GRADE_CURRICULUM[profile.settings.gradeLevel] || ONTARIO_GRADE_CURRICULUM.grade1;
+    recordLevelMilestone(profile, {
+      fromTier: null,
+      toTier: initTierInfo.tier,
+      gradeId: profile.settings.gradeLevel,
+      range: profile.settings.range,
+      reason: `Started with ${gMeta.label} preset`,
+      type: 'preset',
+      ts: Date.now()
+    });
+  }
+  if (!Array.isArray(profile.recentResults)) profile.recentResults = [];
   if (!Array.isArray(profile.badges)) profile.badges = [];
   if (!Array.isArray(profile.eliteFourDefeated)) profile.eliteFourDefeated = [];
   if (!Array.isArray(profile.championsDefeated)) profile.championsDefeated = [];
@@ -242,7 +355,7 @@ function migrateProfile(profile) {
   if (typeof profile.ceruleanCaveWins !== 'number') profile.ceruleanCaveWins = 0;
 }
 
-function createProfile(name, starterId = 4, range = '10') {
+function createProfile(name, starterId = 4, range = '5') {
   const starter = STARTERS.find(s => s.id === starterId) || STARTERS[1];
   const starterInst = makePokemonInstance(starter.id, starter.name, 5, '', false);
   return {
@@ -253,6 +366,7 @@ function createProfile(name, starterId = 4, range = '10') {
     activePokemonUid: starterInst.uid,
     stageIndex: 0,
     streak: 0,
+    recentResults: [],
     battlesWon: 0,
     caught: [starterInst],
     items: { potion: 1, super_potion: 0, hyper_potion: 0, max_potion: 0 },
@@ -280,7 +394,24 @@ function createProfile(name, starterId = 4, range = '10') {
       visualHelpers: true,
       showAnswerMode: 'after1'
     },
-    stats: createEmptyStats()
+    stats: (() => {
+      const st = createEmptyStats();
+      const gId = (range === '50' || range === '100') ? 'grade2' : (range === '200' || range === '500') ? 'grade3' : (range === '1000' || range === '10000') ? 'grade4_5' : 'grade1';
+      const tInfo = getTierInfoForSettings(gId, range);
+      const gMeta = ONTARIO_GRADE_CURRICULUM[gId] || ONTARIO_GRADE_CURRICULUM.grade1;
+      st.baselineGradeId = gId;
+      st.baselineTier = tInfo.tier;
+      st.levelMilestones.push({
+        id: 'ms_init_' + Date.now(),
+        fromTier: null,
+        toTier: tInfo.tier,
+        gradeLabel: tInfo.gradeLabel,
+        reason: `Started with ${gMeta.label} preset`,
+        type: 'preset',
+        ts: Date.now()
+      });
+      return st;
+    })()
   };
 }
 
@@ -319,6 +450,7 @@ let state = {
   selectedShowAnswerMode: 'after1',
   selectedGradeLevel: 'grade1',
   settingsTab: 'math',
+  progressTab: 'overview',
   selectedStarterId: 4,
   scIndex: 0,
   scScore: 0

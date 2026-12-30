@@ -562,71 +562,427 @@ function openItemsModal() {
   document.getElementById('modal-items').classList.remove('hidden');
 }
 
+const PROGRESS_SKILL_CATEGORIES = [
+  { id: 'addition',       label: 'Addition',       icon: '➕', bar: 'from-emerald-500 to-teal-400',  badge: 'text-emerald-300 bg-emerald-950/70 border-emerald-500/40' },
+  { id: 'subtraction',    label: 'Subtraction',    icon: '➖', bar: 'from-sky-500 to-cyan-400',      badge: 'text-sky-300 bg-sky-950/70 border-sky-500/40' },
+  { id: 'multiplication', label: 'Multiplication', icon: '✖️', bar: 'from-amber-500 to-yellow-400',  badge: 'text-amber-300 bg-amber-950/70 border-amber-500/40' },
+  { id: 'division',       label: 'Division',       icon: '➗', bar: 'from-orange-500 to-amber-400',  badge: 'text-orange-300 bg-orange-950/70 border-orange-500/40' },
+  { id: 'fractions',      label: 'Fractions',      icon: '🍕', bar: 'from-pink-500 to-rose-400',     badge: 'text-pink-300 bg-pink-950/70 border-pink-500/40' },
+  { id: 'time',           label: 'Telling Time',   icon: '⏰', bar: 'from-indigo-500 to-purple-400', badge: 'text-indigo-300 bg-indigo-950/70 border-indigo-500/40' },
+  { id: 'money',          label: 'Money & Coins',  icon: '🪙', bar: 'from-lime-500 to-emerald-400',  badge: 'text-lime-300 bg-lime-950/70 border-lime-500/40' }
+];
+
+function updateProgressTabUI() {
+  const tab = state.progressTab || 'overview';
+  const panels = {
+    overview: document.getElementById('progress-panel-overview'),
+    skills: document.getElementById('progress-panel-skills'),
+    pokemon: document.getElementById('progress-panel-pokemon')
+  };
+  Object.entries(panels).forEach(([key, el]) => {
+    if (el) el.classList.toggle('hidden', key !== tab);
+  });
+
+  document.querySelectorAll('.progress-tab-btn').forEach(btn => {
+    const isActive = btn.dataset.progressTab === tab;
+    btn.className = isActive
+      ? 'progress-tab-btn py-2 px-2 sm:px-3 rounded-xl font-extrabold text-xs sm:text-sm transition cursor-pointer flex items-center justify-center gap-1.5 bg-[#0c4a6e] border-2 border-[#38bdf8] text-white shadow-[0_0_14px_rgba(56,189,248,0.28)]'
+      : 'progress-tab-btn py-2 px-2 sm:px-3 rounded-xl font-extrabold text-xs sm:text-sm transition cursor-pointer flex items-center justify-center gap-1.5 text-slate-300 hover:bg-[#182234] border-2 border-transparent';
+  });
+}
+
+function getSkillStatusLabel(pct, total) {
+  if (!total) return { text: 'Not started', cls: 'text-slate-400' };
+  if (pct >= 85) return { text: 'Mastered', cls: 'text-emerald-400' };
+  if (pct >= 65) return { text: 'Practicing', cls: 'text-amber-300' };
+  return { text: 'Needs Practice', cls: 'text-rose-400' };
+}
+
 function openProgressModal() {
   const p = getActiveProfile();
   const s = p.stats;
   const tProg = getTrainerLevelProgress(p);
+  const partner = getActivePokemon(p);
   const acc = s.totalAnswered > 0 ? Math.round((s.totalCorrect / s.totalAnswered) * 100) : 0;
+  const bestStreak = Math.max(p.streak || 0, s.bestStreak || 0);
+  const gradeMeta = ONTARIO_GRADE_CURRICULUM[p.settings?.gradeLevel] || ONTARIO_GRADE_CURRICULUM.grade1;
 
-  const summary = document.getElementById('progress-summary');
-  summary.innerHTML = `
-    <div class="bg-[#182234] border border-amber-400/70 rounded-2xl p-3.5 col-span-2 sm:col-span-3 shadow-[0_0_16px_rgba(251,191,36,0.12)]">
-      <div class="flex items-center justify-between text-xs sm:text-sm font-extrabold text-amber-300 mb-2">
-        <span>🏅 Trainer Level ${tProg.level}</span>
-        <span class="text-slate-300">${tProg.totalExp.toLocaleString()} / ${tProg.nextLevelTarget.toLocaleString()} EXP</span>
+  state.progressTab = 'overview';
+  document.getElementById('progress-profile-title').textContent = `📊 ${p.name}'s Progress`;
+
+  const sb = s.skillBreakdown || {};
+  const getCatData = (catId) => {
+    if (sb[catId] && sb[catId].total > 0) return sb[catId];
+    if (catId === 'addition') {
+      const r = (s.concepts.joining?.right || 0) + (s.concepts.partPartWhole?.right || 0);
+      const t = (s.concepts.joining?.total || 0) + (s.concepts.partPartWhole?.total || 0);
+      return { right: r, total: t, subs: t > 0 ? { 'General Addition': { right: r, total: t } } : {} };
+    }
+    if (catId === 'subtraction') {
+      const r = (s.concepts.separating?.right || 0) + (s.concepts.comparison?.right || 0);
+      const t = (s.concepts.separating?.total || 0) + (s.concepts.comparison?.total || 0);
+      return { right: r, total: t, subs: t > 0 ? { 'General Subtraction': { right: r, total: t } } : {} };
+    }
+    const c = s.concepts[catId];
+    return c ? { right: c.right, total: c.total, subs: c.total > 0 ? { [c.label]: { right: c.right, total: c.total } } : {} } : { right: 0, total: 0, subs: {} };
+  };
+
+  const practicedCats = PROGRESS_SKILL_CATEGORIES.map(meta => {
+    const d = getCatData(meta.id);
+    const pct = d.total > 0 ? Math.round((d.right / d.total) * 100) : 0;
+    return { ...meta, ...d, pct };
+  });
+
+  const sortedPracticed = practicedCats.filter(c => c.total > 0).sort((a, b) => b.pct - a.pct);
+  const topStrength = sortedPracticed[0] || null;
+  const focusArea = sortedPracticed.length > 1
+    ? sortedPracticed[sortedPracticed.length - 1]
+    : (sortedPracticed[0] && sortedPracticed[0].pct < 80 ? sortedPracticed[0] : null);
+
+  // ---------------- GRADE & DIFFICULTY JOURNEY DATA ----------------
+  const curTierInfo = getTierInfoForSettings(p.settings?.gradeLevel || 'grade1', p.settings?.range || '20');
+  const totalTiers = DIFFICULTY_TIERS.length; // 10 tiers across Grades 1 to 4–5
+  const baseGradeId = s.baselineGradeId || 'grade1';
+  const baseTier = typeof s.baselineTier === 'number' ? s.baselineTier : getTierInfoForSettings(baseGradeId, '10').tier;
+  const baseGradeLabel = (ONTARIO_GRADE_CURRICULUM[baseGradeId] || ONTARIO_GRADE_CURRICULUM.grade1).label;
+  const tierDelta = curTierInfo.tier - baseTier;
+
+  let progressionTagHtml = '';
+  if (tierDelta > 0) {
+    progressionTagHtml = `
+      <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-950/90 border border-emerald-500/60 text-emerald-300 text-[11px] font-extrabold">
+        <span>↑</span>
+        <span>Grew +${tierDelta} tier${tierDelta === 1 ? '' : 's'} from ${baseGradeLabel}</span>
+      </span>
+    `;
+  } else if (tierDelta < 0) {
+    progressionTagHtml = `
+      <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-950/90 border border-amber-500/60 text-amber-300 text-[11px] font-extrabold">
+        <span>↓</span>
+        <span>Adjusted ${tierDelta} tier${Math.abs(tierDelta) === 1 ? '' : 's'} from ${baseGradeLabel}</span>
+      </span>
+    `;
+  } else {
+    progressionTagHtml = `
+      <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-950/90 border border-sky-500/60 text-sky-300 text-[11px] font-extrabold">
+        <span>★</span>
+        <span>Started at ${baseGradeLabel} (Tier ${curTierInfo.tier}/${totalTiers})</span>
+      </span>
+    `;
+  }
+
+  // Segmented 10-tier progress bar with milestone markers (Grade 1, Grade 2, Grade 3, Grade 4–5)
+  const tierSegmentsHtml = DIFFICULTY_TIERS.map(t => {
+    const filled = t.tier <= curTierInfo.tier;
+    const isCurrent = t.tier === curTierInfo.tier;
+    let barColor = 'bg-[#263246]';
+    if (filled) {
+      if (t.tier <= 4) barColor = 'bg-gradient-to-r from-sky-400 to-indigo-400';
+      else if (t.tier <= 6) barColor = 'bg-gradient-to-r from-indigo-400 to-purple-400';
+      else if (t.tier <= 8) barColor = 'bg-gradient-to-r from-purple-400 to-amber-400';
+      else barColor = 'bg-gradient-to-r from-amber-400 to-emerald-400';
+    }
+    return `<div title="${t.title}" class="h-2 flex-1 rounded-full transition-all ${barColor} ${isCurrent ? 'ring-2 ring-white/80' : ''}"></div>`;
+  }).join('');
+
+  // ---------------- LAST 10 SESSIONS ----------------
+  const allSessions = (s.sessions || []).filter(sess => (sess.answered || 0) > 0 || (sess.hints || 0) > 0);
+  const recentSessions = allSessions.slice(0, 10);
+  const sessionsHtml = recentSessions.length === 0
+    ? `<div class="text-xs text-slate-400 bg-[#111827] border border-[#243044] rounded-xl p-3 text-center">No play sessions recorded yet. Solve a question in battle to start logging sessions!</div>`
+    : recentSessions.map(sess => {
+        const sTotal = sess.answered || 0;
+        const sRight = sess.correct || 0;
+        const sPct = sTotal > 0 ? Math.round((sRight / sTotal) * 100) : 0;
+        const accColor = sPct >= 80 ? 'text-emerald-400' : sPct >= 60 ? 'text-amber-400' : 'text-rose-400';
+        const hintsCount = sess.hints || 0;
+        const shownCount = sess.answersShown || 0;
+        const startT = sess.startTier || curTierInfo.tier;
+        const endT = sess.endTier || startT;
+        const tierBadgeText = startT !== endT
+          ? `T${startT} → T${endT}`
+          : `${sess.gradeLabel || curTierInfo.gradeLabel} (T${endT})`;
+
+        return `
+          <div class="flex items-center justify-between gap-2.5 py-2.5 px-3 rounded-xl bg-[#111827] border border-[#243044]">
+            <div class="min-w-0">
+              <div class="text-xs sm:text-sm font-extrabold text-white truncate">${formatJourneyTimestamp(sess.startedAt)}</div>
+              <div class="flex items-center gap-2 flex-wrap mt-1 text-[11px] font-semibold text-slate-300">
+                <span>${sRight}/${sTotal} correct</span>
+                ${hintsCount > 0 ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-sky-950/90 border border-sky-500/40 text-sky-300 font-extrabold text-[10px]" title="Hints used">💡 ${hintsCount}</span>` : ''}
+                ${shownCount > 0 ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-rose-950/90 border border-rose-500/40 text-rose-300 font-extrabold text-[10px]" title="Answers revealed">👁️ ${shownCount}</span>` : ''}
+              </div>
+            </div>
+            <div class="flex items-center gap-2.5 shrink-0">
+              <span class="px-2 py-0.5 rounded-lg bg-[#1e293b] border border-[#334155] text-sky-300 text-[11px] font-extrabold whitespace-nowrap">
+                ${tierBadgeText}
+              </span>
+              <span class="text-sm sm:text-base font-extrabold ${accColor} w-11 text-right">${sPct}%</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+  // ---------------- LEVEL MILESTONES ----------------
+  const milestones = (s.levelMilestones || []).slice(0, 10);
+  const milestonesHtml = milestones.length === 0
+    ? `<div class="text-xs text-slate-400 bg-[#111827] border border-[#243044] rounded-xl p-3 text-center">No level milestones logged yet.</div>`
+    : milestones.map(ms => {
+        const isAutoUp = ms.type === 'auto';
+        const isAutoDown = ms.type === 'auto_down';
+        const icon = isAutoUp ? '🚀' : isAutoDown ? '🛡️' : '⚙️';
+        const pillStyle = isAutoUp
+          ? 'bg-purple-950/90 border-purple-500/60 text-purple-200'
+          : isAutoDown
+            ? 'bg-amber-950/90 border-amber-500/60 text-amber-200'
+            : 'bg-sky-950/90 border-sky-500/60 text-sky-200';
+        const transitionText = ms.fromTier && ms.fromTier !== ms.toTier
+          ? `T${ms.fromTier} → T${ms.toTier} (${ms.gradeLabel})`
+          : `T${ms.toTier} (${ms.gradeLabel})`;
+
+        return `
+          <div class="py-2.5 px-3 rounded-xl bg-[#111827] border border-[#243044] flex flex-col gap-1">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-xs shrink-0">${icon}</span>
+                <span class="px-2 py-0.5 rounded-md border text-[11px] font-extrabold truncate ${pillStyle}">
+                  ${transitionText}
+                </span>
+              </div>
+              <span class="text-[11px] font-semibold text-slate-400 shrink-0">${formatJourneyTimestamp(ms.ts)}</span>
+            </div>
+            <div class="text-xs text-slate-300 font-medium pl-5 leading-snug">${ms.reason}</div>
+          </div>
+        `;
+      }).join('');
+
+  // ---------------- TAB 1: OVERVIEW ----------------
+  document.getElementById('progress-overview-content').innerHTML = `
+    <div class="bg-[#182234] border border-amber-400/60 rounded-2xl p-4 shadow-[0_0_18px_rgba(251,191,36,0.1)]">
+      <div class="flex items-center justify-between gap-3 mb-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-12 h-12 rounded-xl bg-[#0f172a] border border-[#2b3952] flex items-center justify-center shrink-0">
+            <img src="${frontSprite(partner ? partner.id : 4, partner ? partner.isShiny : false)}" alt="Partner" class="pixelated w-10 h-10 object-contain" />
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-base font-extrabold text-white truncate">${p.name}</span>
+              <span class="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/60 text-amber-300 text-[11px] font-extrabold">🏅 Lv.${tProg.level}</span>
+            </div>
+            <div class="text-xs font-semibold text-emerald-300 mt-0.5">${gradeMeta.icon} ${gradeMeta.label} • Up to ${p.settings?.range || 20}</div>
+          </div>
+        </div>
+        <div class="text-right shrink-0">
+          <div class="text-xs font-bold text-slate-400">Trainer EXP</div>
+          <div class="text-xs sm:text-sm font-extrabold text-amber-300">${tProg.totalExp.toLocaleString()} / ${tProg.nextLevelTarget.toLocaleString()}</div>
+        </div>
       </div>
       <div class="w-full h-2.5 bg-[#0f172a] rounded-full overflow-hidden">
         <div class="h-full bg-gradient-to-r from-[#f59e0b] to-[#fbbf24] rounded-full transition-all duration-300" style="width:${tProg.pct}%"></div>
       </div>
     </div>
-    <div class="bg-[#182234] border border-[#2b3952] rounded-xl p-3">
-      <div class="text-xl font-extrabold text-emerald-400">${acc}%</div>
-      <div class="text-[11px] font-bold text-slate-400 mt-0.5">Accuracy</div>
+
+    <!-- GRADE & DIFFICULTY JOURNEY CARD -->
+    <div class="bg-[#182234] border border-[#2b3952] rounded-2xl p-4 sm:p-5 flex flex-col gap-3.5">
+      <div class="flex items-start justify-between gap-2 flex-wrap">
+        <div>
+          <div class="text-base sm:text-lg font-extrabold text-white leading-tight flex items-center gap-1.5">
+            <span>📈</span>
+            <span>Grade &amp; Difficulty Journey</span>
+          </div>
+          <p class="text-xs text-slate-400 font-medium mt-0.5">
+            Tracks auto-leveled grade progression &amp; session accuracy over time
+          </p>
+        </div>
+        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-950/90 border border-sky-500/60 text-sky-300 text-xs font-extrabold shrink-0">
+          <span>🪄</span>
+          <span>${curTierInfo.gradeLabel} • Tier ${curTierInfo.tier}/${totalTiers}</span>
+        </span>
+      </div>
+
+      <!-- Current Tier Callout & 10-Tier Milestone Bar -->
+      <div class="bg-[#111827] border border-[#243044] rounded-xl p-3.5 flex flex-col gap-2.5">
+        <div class="flex items-start justify-between gap-2 flex-wrap">
+          <div>
+            <div class="text-sm sm:text-base font-extrabold text-white">${curTierInfo.title}</div>
+            <div class="text-xs text-slate-400 font-medium mt-0.5">${curTierInfo.desc}</div>
+          </div>
+          ${progressionTagHtml}
+        </div>
+
+        <div class="flex items-center gap-1 pt-0.5">
+          ${tierSegmentsHtml}
+        </div>
+
+        <div class="grid grid-cols-4 text-[10px] sm:text-[11px] font-bold text-slate-400">
+          <span class="text-left">Grade 1 (T1)</span>
+          <span class="text-center">Grade 2 (T5)</span>
+          <span class="text-center">Grade 3 (T7)</span>
+          <span class="text-right">Grade 4–5 (T9)</span>
+        </div>
+      </div>
+
+      <!-- RECENT SESSIONS (LAST 10) -->
+      <div class="flex flex-col gap-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+            <span>📅</span>
+            <span>RECENT SESSIONS (${recentSessions.length})</span>
+          </span>
+          <span class="text-[10px] font-semibold text-slate-500">Last 10 sessions</span>
+        </div>
+        <div class="flex flex-col gap-2 max-h-[260px] overflow-y-auto pr-0.5">${sessionsHtml}</div>
+      </div>
+
+      <!-- LEVEL MILESTONES -->
+      <div class="flex flex-col gap-2">
+        <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+          <span>🎓</span>
+          <span>LEVEL MILESTONES</span>
+        </div>
+        <div class="flex flex-col gap-2 max-h-[230px] overflow-y-auto pr-0.5">${milestonesHtml}</div>
+      </div>
     </div>
-    <div class="bg-[#182234] border border-[#2b3952] rounded-xl p-3">
-      <div class="text-xl font-extrabold text-sky-400">${s.totalCorrect}/${s.totalAnswered}</div>
-      <div class="text-[11px] font-bold text-slate-400 mt-0.5">Solved</div>
+
+    <!-- SUMMARY METRIC TILES -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+      <div class="bg-[#182234] border border-[#2b3952] rounded-2xl p-3">
+        <div class="text-xl sm:text-2xl font-extrabold text-sky-400">${s.totalCorrect}<span class="text-sm text-slate-400">/${s.totalAnswered}</span></div>
+        <div class="text-[11px] font-bold text-slate-400 mt-0.5">Questions Solved</div>
+      </div>
+      <div class="bg-[#182234] border border-[#2b3952] rounded-2xl p-3">
+        <div class="text-xl sm:text-2xl font-extrabold text-emerald-400">${acc}%</div>
+        <div class="text-[11px] font-bold text-slate-400 mt-0.5">Overall Accuracy</div>
+      </div>
+      <div class="bg-[#182234] border border-[#2b3952] rounded-2xl p-3">
+        <div class="text-xl sm:text-2xl font-extrabold text-amber-400">🔥 ${bestStreak}</div>
+        <div class="text-[11px] font-bold text-slate-400 mt-0.5">Best Streak</div>
+      </div>
+      <div class="bg-[#182234] border border-[#2b3952] rounded-2xl p-3">
+        <div class="text-xl sm:text-2xl font-extrabold text-indigo-400">💡 ${s.hintsUsed || 0} <span class="text-xs text-rose-400 font-bold">• 👁️ ${s.answersShown || 0}</span></div>
+        <div class="text-[11px] font-bold text-slate-400 mt-0.5">Hints &amp; Shown</div>
+      </div>
     </div>
-    <div class="bg-[#182234] border border-[#2b3952] rounded-xl p-3">
-      <div class="text-xl font-extrabold text-amber-400">${p.badges.length}</div>
-      <div class="text-[11px] font-bold text-slate-400 mt-0.5">Badges</div>
-    </div>
-    <div class="bg-[#182234] border border-[#2b3952] rounded-xl p-3">
-      <div class="text-xl font-extrabold text-indigo-400">${s.hintsUsed || 0}</div>
-      <div class="text-[11px] font-bold text-slate-400 mt-0.5">Hints Used</div>
-    </div>
-    <div class="bg-[#182234] border border-[#2b3952] rounded-xl p-3">
-      <div class="text-xl font-extrabold text-rose-400">${s.answersShown || 0}</div>
-      <div class="text-[11px] font-bold text-slate-400 mt-0.5">Answers Shown</div>
-    </div>
-    <div class="bg-[#182234] border border-[#2b3952] rounded-xl p-3">
-      <div class="text-xl font-extrabold text-purple-400">${p.caught.length}</div>
-      <div class="text-[11px] font-bold text-slate-400 mt-0.5">Caught</div>
+
+    <!-- TOP STRENGTH & FOCUS AREA -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+      <div class="bg-[#182234] border border-emerald-500/40 rounded-2xl p-3.5">
+        <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400 mb-1">🌟 Top Strength</div>
+        <div class="text-sm font-extrabold text-white">${topStrength ? `${topStrength.icon} ${topStrength.label} (${topStrength.pct}%)` : 'Keep playing to unlock!'}</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${topStrength ? `${topStrength.right}/${topStrength.total} solved accurately` : 'Answer a few questions to see strengths'}</div>
+      </div>
+      <div class="bg-[#182234] border border-amber-500/40 rounded-2xl p-3.5">
+        <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-400 mb-1">🎯 Focus Area</div>
+        <div class="text-sm font-extrabold text-white">${focusArea ? `${focusArea.icon} ${focusArea.label} (${focusArea.pct}%)` : 'Great balance so far!'}</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${focusArea ? `${focusArea.right}/${focusArea.total} — Extra practice helps!` : 'All practiced skills look strong'}</div>
+      </div>
     </div>
   `;
 
-  const renderBars = (containerId, mapObj) => {
-    const el = document.getElementById(containerId);
-    el.innerHTML = '';
-    Object.values(mapObj).forEach(item => {
-      const pct = item.total > 0 ? Math.round((item.right / item.total) * 100) : 0;
-      const row = document.createElement('div');
-      row.className = 'bg-[#182234] border border-[#2b3952] rounded-xl p-3 text-xs';
-      row.innerHTML = `
-        <div class="flex justify-between font-bold text-slate-200 mb-1.5">
-          <span>${item.label}</span>
-          <span class="text-emerald-400 font-extrabold">${item.right}/${item.total} (${pct}%)</span>
+  // ---------------- TAB 2: MATH SKILLS ----------------
+  const skillsHtml = practicedCats.map(cat => {
+    const status = getSkillStatusLabel(cat.pct, cat.total);
+    const subEntries = Object.entries(cat.subs || {});
+    const subRowsHtml = subEntries.length === 0
+      ? `<div class="text-[11px] text-slate-500 italic">No questions attempted in this category yet.</div>`
+      : subEntries.map(([subName, subVal]) => {
+          const spct = subVal.total > 0 ? Math.round((subVal.right / subVal.total) * 100) : 0;
+          return `
+            <div class="bg-[#111827] border border-[#243044] rounded-xl p-2.5">
+              <div class="flex items-center justify-between text-xs font-bold mb-1">
+                <span class="text-slate-200">${subName}</span>
+                <span class="text-slate-300 font-extrabold">${subVal.right}/${subVal.total} (${spct}%)</span>
+              </div>
+              <div class="w-full h-1.5 bg-[#0b1220] rounded-full overflow-hidden">
+                <div class="h-full bg-gradient-to-r ${cat.bar} rounded-full" style="width:${spct}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+    return `
+      <div class="bg-[#182234] border border-[#2b3952] rounded-2xl p-4 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-lg">${cat.icon}</span>
+            <span class="text-sm sm:text-base font-extrabold text-white">${cat.label}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] font-extrabold ${status.cls}">${status.text}</span>
+            <span class="px-2 py-0.5 rounded-lg border text-xs font-extrabold ${cat.badge}">${cat.right}/${cat.total} (${cat.pct}%)</span>
+          </div>
         </div>
         <div class="w-full h-2 bg-[#0f172a] rounded-full overflow-hidden">
-          <div class="h-full bg-gradient-to-r from-emerald-500 to-emerald-400 rounded-full transition-all duration-300" style="width:${pct}%"></div>
+          <div class="h-full bg-gradient-to-r ${cat.bar} rounded-full transition-all duration-300" style="width:${cat.pct}%"></div>
         </div>
-      `;
-      el.appendChild(row);
-    });
-  };
+        <div class="flex flex-col gap-1.5 pt-1">${subRowsHtml}</div>
+      </div>
+    `;
+  }).join('');
 
-  renderBars('progress-concepts', s.concepts);
-  renderBars('progress-strategies', s.strategies);
+  document.getElementById('progress-skills-content').innerHTML = skillsHtml;
+
+  // ---------------- TAB 3: POKÉMON & BADGES ----------------
+  const uniqueCaught = new Set(p.caught.map(c => c.id)).size;
+  const shinyCount = p.caught.filter(c => c.isShiny).length;
+  const dexPct = Math.min(100, Math.round((uniqueCaught / TOTAL_DEX_SPECIES) * 100));
+
+  const kantoBadgesHtml = GYM_LEADERS.map(g => {
+    const earned = p.badges.includes(g.id);
+    return `
+      <div class="p-2.5 rounded-xl border text-center ${earned ? 'bg-[#111827] border-amber-400/75' : 'bg-[#111827]/60 border-[#243044] opacity-50'}">
+        <div class="mb-1">${earned ? getBadgeArtworkHtml(g.id, 'w-10 h-10', 'drop-shadow') : '<div class="w-10 h-10 mx-auto flex items-center justify-center text-lg">🔒</div>'}</div>
+        <div class="text-[11px] font-extrabold text-white truncate">${g.badge.replace(' Badge', '')}</div>
+        <div class="text-[10px] text-slate-400 truncate">${g.name}</div>
+      </div>
+    `;
+  }).join('');
+
+  const johtoBadgesHtml = JOHTO_GYM_LEADERS.map(g => {
+    const earned = p.badges.includes(g.id);
+    return `
+      <div class="p-2.5 rounded-xl border text-center ${earned ? 'bg-[#111827] border-indigo-400/75' : 'bg-[#111827]/60 border-[#243044] opacity-50'}">
+        <div class="mb-1">${earned ? getBadgeArtworkHtml(g.id, 'w-10 h-10', 'drop-shadow') : '<div class="w-10 h-10 mx-auto flex items-center justify-center text-lg">🔒</div>'}</div>
+        <div class="text-[11px] font-extrabold text-white truncate">${g.badge.replace(' Badge', '')}</div>
+        <div class="text-[10px] text-slate-400 truncate">${g.name}</div>
+      </div>
+    `;
+  }).join('');
+
+  document.getElementById('progress-pokemon-content').innerHTML = `
+    <div class="grid grid-cols-3 gap-2.5 text-center">
+      <div class="bg-[#182234] border border-[#2b3952] rounded-2xl p-3">
+        <div class="text-xl font-extrabold text-amber-400">${uniqueCaught}<span class="text-xs text-slate-400">/${TOTAL_DEX_SPECIES}</span></div>
+        <div class="text-[11px] font-bold text-slate-400 mt-0.5">Pokédex (${dexPct}%)</div>
+      </div>
+      <div class="bg-[#182234] border border-[#2b3952] rounded-2xl p-3">
+        <div class="text-xl font-extrabold text-purple-400">${p.caught.length} <span class="text-xs text-amber-300">(✨${shinyCount})</span></div>
+        <div class="text-[11px] font-bold text-slate-400 mt-0.5">Total Caught</div>
+      </div>
+      <div class="bg-[#182234] border border-[#2b3952] rounded-2xl p-3">
+        <div class="text-xl font-extrabold text-emerald-400">${p.battlesWon || 0}</div>
+        <div class="text-[11px] font-bold text-slate-400 mt-0.5">Battles Won</div>
+      </div>
+    </div>
+
+    <div class="bg-[#182234] border border-[#2b3952] rounded-2xl p-4">
+      <div class="flex items-center justify-between mb-2.5">
+        <span class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Kanto Gym Badges</span>
+        <span class="text-xs font-extrabold text-slate-300">${GYM_LEADERS.filter(g => p.badges.includes(g.id)).length} / 8</span>
+      </div>
+      <div class="grid grid-cols-4 gap-2">${kantoBadgesHtml}</div>
+    </div>
+
+    <div class="bg-[#182234] border border-[#2b3952] rounded-2xl p-4">
+      <div class="flex items-center justify-between mb-2.5">
+        <span class="text-xs font-extrabold uppercase tracking-wider text-indigo-300">Johto Gym Badges</span>
+        <span class="text-xs font-extrabold text-slate-300">${JOHTO_GYM_LEADERS.filter(g => p.badges.includes(g.id)).length} / 8</span>
+      </div>
+      <div class="grid grid-cols-4 gap-2">${johtoBadgesHtml}</div>
+    </div>
+  `;
+
+  updateProgressTabUI();
   document.getElementById('modal-progress').classList.remove('hidden');
 }
 

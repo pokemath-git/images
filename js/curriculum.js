@@ -7,9 +7,9 @@ const ONTARIO_GRADE_CURRICULUM = {
     label: 'Grade 1',
     ages: 'Ages 6–7',
     icon: '🌱',
-    defaultRange: '20',
+    defaultRange: '5',
     ranges: ['5', '10', 'bridge10', '20'],
-    concepts: ['joining', 'separating', 'partPartWhole', 'comparison', 'money', 'time', 'fractions']
+    concepts: ['joining', 'separating', 'partPartWhole', 'comparison', 'money', 'time']
   },
   grade2: {
     id: 'grade2',
@@ -81,7 +81,16 @@ function generateProblem(rangeOverride = null) {
   const style = profile.settings.questionStyle || 'mixed';
   const useStory = style === 'story' ? true : style === 'equation' ? false : Math.random() < 0.65;
 
-  const concepts = gradeMeta.concepts;
+  let concepts = gradeMeta.concepts;
+  if (gradeId === 'grade1') {
+    if (range === '5') {
+      concepts = ['joining', 'separating', 'partPartWhole'];
+    } else if (range === '10') {
+      concepts = ['joining', 'separating', 'partPartWhole', 'comparison', 'money'];
+    } else {
+      concepts = ['joining', 'separating', 'partPartWhole', 'comparison', 'money', 'time'];
+    }
+  }
   const concept = concepts[randInt(0, concepts.length - 1)];
 
   let a = 3, b = 2, answer = 5, strategy = 'general', promptText = '', equationText = '';
@@ -277,8 +286,9 @@ function generateProblem(rangeOverride = null) {
     helperData = { type: 'groups', groups: b, perGroup: answer, total: a, op: '÷' };
   } else if (concept === 'money') {
     if (gradeId === 'grade1') {
-      // Ontario Grade 1: Canadian coins up to 50¢ (nickels, dimes, quarters)
-      const quarters = Math.random() < 0.35 ? 1 : 0;
+      // Ontario Grade 1: Gentle coin ramp — nickels/dimes first, quarters introduced at Bridging 10 / Within 20
+      const allowQuarters = (range === 'bridge10' || range === '20');
+      const quarters = (allowQuarters && Math.random() < 0.35) ? 1 : 0;
       const dimes = randInt(0, 2);
       const nickels = (quarters === 0 && dimes === 0) ? randInt(1, 4) : randInt(0, 2);
       answer = quarters * 25 + dimes * 10 + nickels * 5;
@@ -316,7 +326,11 @@ function generateProblem(rangeOverride = null) {
     }
   } else if (concept === 'time') {
     const hour = randInt(1, 10);
-    const minsList = gradeId === 'grade1' ? [0, 30] : gradeId === 'grade2' ? [0, 15, 30, 45] : [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
+    const minsList = gradeId === 'grade1'
+      ? (range === '20' ? [0, 30] : [0])
+      : gradeId === 'grade2'
+        ? [0, 15, 30, 45]
+        : [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
     const mins = minsList[randInt(0, minsList.length - 1)];
     const addHours = gradeId === 'grade1' ? randInt(1, 2) : randInt(1, 4);
     const targetHour = hour + addHours;
@@ -416,9 +430,60 @@ function generateProblem(rangeOverride = null) {
   }
   const choices = Array.from(choicesSet).sort(() => Math.random() - 0.5);
 
+  let skillCategory = 'addition';
+  let skillSubcategory = 'Single-Digit Addition';
+
+  if (concept === 'fractions') {
+    skillCategory = 'fractions';
+    if (gradeId === 'grade1') skillSubcategory = 'Equal Parts (Halves & Fourths)';
+    else if (gradeId === 'grade2') skillSubcategory = 'Halves, Thirds & Fourths';
+    else if (gradeId === 'grade3') skillSubcategory = 'Unit & Non-Unit Fractions';
+    else skillSubcategory = 'Equivalent & Adding Fractions';
+  } else if (concept === 'multiplication') {
+    skillCategory = 'multiplication';
+    skillSubcategory = gradeId === 'grade2' ? 'Equal Groups (Up to 5×5)' : 'Multiplication Facts';
+  } else if (concept === 'division') {
+    skillCategory = 'division';
+    skillSubcategory = 'Equal Sharing & Division Facts';
+  } else if (concept === 'money') {
+    skillCategory = 'money';
+    skillSubcategory = (gradeId === 'grade1' || gradeId === 'grade2') ? 'Canadian Coins (¢)' : 'Making Change ($)';
+  } else if (concept === 'time') {
+    skillCategory = 'time';
+    skillSubcategory = gradeId === 'grade1' ? 'Hours & Half-Hours' : 'Quarter & 5-Minute Intervals';
+  } else if (concept === 'joining') {
+    skillCategory = 'addition';
+    if (range === 'bridge10') {
+      skillSubcategory = 'Making 10 (Bridging 10)';
+    } else if (a >= 10 || b >= 10) {
+      skillSubcategory = ((a % 10) + (b % 10) >= 10)
+        ? 'Double-Digit Addition (With Regrouping)'
+        : 'Double-Digit Addition (No Regrouping)';
+    } else {
+      skillSubcategory = 'Single-Digit Addition';
+    }
+  } else if (concept === 'separating') {
+    skillCategory = 'subtraction';
+    if (a >= 10 || b >= 10) {
+      skillSubcategory = ((a % 10) < (b % 10))
+        ? 'Double-Digit Subtraction (With Borrowing)'
+        : 'Double-Digit Subtraction (No Borrowing)';
+    } else {
+      skillSubcategory = 'Single-Digit Subtraction';
+    }
+  } else if (concept === 'partPartWhole') {
+    skillCategory = 'addition';
+    skillSubcategory = 'Missing Addend (Part-Part-Whole)';
+  } else {
+    skillCategory = 'subtraction';
+    skillSubcategory = 'Comparison (How Many More)';
+  }
+
   return {
     concept,
     conceptLabel: profile.stats.concepts[concept].label,
+    skillCategory,
+    skillSubcategory,
     strategy,
     promptText,
     equationText,

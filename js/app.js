@@ -56,6 +56,11 @@ function wireEvents() {
       const p = getActiveProfile();
       if (p && p.stats) {
         p.stats.answersShown = (p.stats.answersShown || 0) + 1;
+        const sess = ensureActiveSession(p);
+        if (sess) {
+          sess.answersShown = (sess.answersShown || 0) + 1;
+          sess.lastActiveAt = Date.now();
+        }
         state.answerCountedForCurrentQ = true;
         saveData();
       }
@@ -155,6 +160,13 @@ function wireEvents() {
   document.getElementById('btn-items').onclick = () => { sfx.click(); openItemsModal(); };
   document.getElementById('btn-progress').onclick = () => { sfx.click(); openProgressModal(); };
   document.getElementById('btn-progress-m').onclick = () => { sfx.click(); openProgressModal(); };
+  document.querySelectorAll('.progress-tab-btn').forEach(btn => {
+    btn.onclick = () => {
+      sfx.click();
+      state.progressTab = btn.dataset.progressTab;
+      updateProgressTabUI();
+    };
+  });
   document.getElementById('btn-settings').onclick = () => { sfx.click(); openSettingsModal(); };
   document.getElementById('btn-settings-m').onclick = () => { sfx.click(); openSettingsModal(); };
 
@@ -269,16 +281,61 @@ function wireEvents() {
 
   document.getElementById('btn-save-settings').onclick = () => {
     const p = getActiveProfile();
-    p.settings.gradeLevel = state.selectedGradeLevel || 'grade1';
+    const prevGradeId = p.settings.gradeLevel || 'grade1';
+    const prevRange = p.settings.range || '20';
+    const prevAutoDiff = p.settings.autoDifficulty !== false;
+    const prevTierInfo = getTierInfoForSettings(prevGradeId, prevRange);
+
+    const nextGradeId = state.selectedGradeLevel || 'grade1';
+    const nextRange = document.getElementById('set-range').value;
+    const nextAutoDiff = document.getElementById('set-auto-difficulty').checked;
+    const nextTierInfo = getTierInfoForSettings(nextGradeId, nextRange);
+    const nextGradeMeta = ONTARIO_GRADE_CURRICULUM[nextGradeId] || ONTARIO_GRADE_CURRICULUM.grade1;
+
+    if (prevGradeId !== nextGradeId || prevRange !== nextRange) {
+      p.recentResults = [];
+    }
+    p.settings.gradeLevel = nextGradeId;
     p.settings.helperMode = document.getElementById('set-helper-mode').value;
-    p.settings.range = document.getElementById('set-range').value;
+    p.settings.range = nextRange;
     p.settings.questionStyle = document.getElementById('set-style').value;
     p.settings.inputMode = document.getElementById('set-input').value;
     p.settings.renameOnCatch = document.getElementById('set-rename-on-catch').checked;
     p.settings.milestoneBurst = document.getElementById('set-milestone-burst').checked;
-    p.settings.autoDifficulty = document.getElementById('set-auto-difficulty').checked;
+    p.settings.autoDifficulty = nextAutoDiff;
     p.settings.visualHelpers = document.getElementById('set-visual-helpers').checked;
     p.settings.showAnswerMode = state.selectedShowAnswerMode;
+
+    if (prevGradeId !== nextGradeId && nextRange === nextGradeMeta.defaultRange) {
+      recordLevelMilestone(p, {
+        fromTier: prevTierInfo.tier,
+        toTier: nextTierInfo.tier,
+        gradeId: nextGradeId,
+        range: nextRange,
+        reason: `Parent picked ${nextGradeMeta.label} preset`,
+        type: 'preset'
+      });
+    } else if (prevGradeId !== nextGradeId || prevRange !== nextRange) {
+      const rangeLabel = document.getElementById('set-range').selectedOptions[0]?.textContent || `Up to ${nextRange}`;
+      recordLevelMilestone(p, {
+        fromTier: prevTierInfo.tier,
+        toTier: nextTierInfo.tier,
+        gradeId: nextGradeId,
+        range: nextRange,
+        reason: `Parent updated level to ${nextGradeMeta.label} (${rangeLabel})`,
+        type: 'preset'
+      });
+    } else if (prevAutoDiff !== nextAutoDiff) {
+      recordLevelMilestone(p, {
+        fromTier: prevTierInfo.tier,
+        toTier: nextTierInfo.tier,
+        gradeId: nextGradeId,
+        range: nextRange,
+        reason: `Auto-Adjust Difficulty turned ${nextAutoDiff ? 'ON' : 'OFF'}`,
+        type: 'setting'
+      });
+    }
+
     saveData();
     document.getElementById('modal-settings').classList.add('hidden');
     nextQuestion();
@@ -289,8 +346,8 @@ function wireEvents() {
     openWelcomeWizard();
   };
 
-  document.getElementById('btn-start-grade1').onclick = () => { sfx.click(); finishOnboarding('10'); };
-  document.getElementById('btn-start-grade2').onclick = () => { sfx.click(); finishOnboarding('20'); };
+  document.getElementById('btn-start-grade1').onclick = () => { sfx.click(); finishOnboarding('5'); };
+  document.getElementById('btn-start-grade2').onclick = () => { sfx.click(); finishOnboarding('50'); };
   document.getElementById('btn-start-skillcheck').onclick = () => { sfx.click(); startSkillCheck(); };
 }
 
