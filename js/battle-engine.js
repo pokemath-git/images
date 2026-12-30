@@ -317,7 +317,7 @@ function submitAnswer(chosenVal, chosenMoveName = null) {
       const winAcc = winTotal > 0 ? (winCorrect / winTotal) : 1;
 
       // Smooth accuracy window for stepping down: ease down gently after >= 6 questions in the tier with <= 40% accuracy (or 4 consecutive misses)
-      if (p.settings.autoDifficulty && ((winTotal >= 6 && winAcc <= 0.40) || state.consecutiveWrongQuestions >= 4)) {
+      if (p.settings.autoDifficulty && ((winTotal >= 6 && winAcc <= 0.40) || state.consecutiveWrongQuestions >= 2)) {
         const currentGradeId = ONTARIO_GRADE_CURRICULUM[p.settings.gradeLevel] ? p.settings.gradeLevel : 'grade1';
         const gradeMeta = ONTARIO_GRADE_CURRICULUM[currentGradeId];
         const ladder = gradeMeta.ranges;
