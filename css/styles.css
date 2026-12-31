@@ -442,3 +442,27 @@ body {
 .shiny-star-node {
   animation: shinyStarPulse 0.55s ease-in-out infinite;
 }
+
+
+/* Trainer Rank-Up Celebration Modal */
+.rank-up-card {
+  background: linear-gradient(180deg, #431d7a 0%, #2d185d 45%, #171738 100%);
+}
+
+@keyframes confettiBob {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: translateY(-7px) scale(1.2);
+    opacity: 1;
+  }
+}
+
+.rank-confetti-dot {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  animation: confettiBob 2.2s ease-in-out infinite;
+}
