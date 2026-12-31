@@ -366,20 +366,40 @@
     </div>
   </div>
 
-  <!-- Region Champion Victory Modal -->
+  <!-- Region Champion & Post-Game Victory Modal -->
   <div id="modal-region-clear" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
-    <div class="rpg-box w-full max-w-md p-6 text-center anim-pop">
+    <div class="rpg-box w-full max-w-md p-6 text-center anim-pop max-h-[92vh] overflow-y-auto">
       <div id="region-clear-icon" class="text-5xl mb-2">🏆</div>
+      <div id="region-clear-img-wrap" class="hidden w-full h-44 sm:h-48 mx-auto rounded-xl border-3 border-[#2b3440] overflow-hidden mb-3 shadow-inner bg-slate-900">
+        <img id="region-clear-img" src="" alt="Adventure Milestone" class="w-full h-full object-cover object-center" />
+      </div>
       <h2 id="region-clear-title" class="font-pixel text-xs sm:text-sm text-amber-600 mb-3">CHAMPION DEFEATED!</h2>
-      <p id="region-clear-text" class="text-base font-bold text-[#2b3440] mb-5 leading-relaxed">
+      <p id="region-clear-text" class="text-sm sm:text-base font-bold text-[#2b3440] mb-4 leading-relaxed">
         The guard blocking Cerulean Cave steps aside. Do you venture forward?
       </p>
+      <div id="region-clear-summary" class="hidden bg-white/90 border-2 border-[#2b3440] rounded-xl p-3.5 mb-4 text-left text-xs sm:text-sm font-semibold text-[#2b3440] space-y-1.5 shadow-inner"></div>
       <div id="region-clear-kanto-choices" class="flex flex-col sm:flex-row gap-3">
         <button id="btn-region-go-johto" class="flex-1 py-3 px-3 bg-sky-500 hover:bg-sky-600 text-white font-bold text-sm rounded-xl border-2 border-[#2b3440] shadow-[0_3px_0_#2b3440] active:translate-y-0.5 transition cursor-pointer">
           Continue to Johto
         </button>
         <button id="btn-region-enter-cave" class="flex-1 py-3 px-3 bg-purple-600 hover:bg-purple-500 text-white font-bold text-sm rounded-xl border-2 border-[#2b3440] shadow-[0_3px_0_#2b3440] active:translate-y-0.5 transition cursor-pointer">
           Enter the cave
+        </button>
+      </div>
+      <div id="region-clear-mtsilver-choices" class="hidden flex flex-col sm:flex-row gap-3">
+        <button id="btn-region-explore-dex" class="flex-1 py-3 px-3 bg-slate-200 hover:bg-slate-300 text-[#2b3440] font-bold text-sm rounded-xl border-2 border-[#2b3440] shadow-[0_3px_0_#2b3440] active:translate-y-0.5 transition cursor-pointer">
+          Explore Johto First
+        </button>
+        <button id="btn-region-climb-mtsilver" class="flex-1 py-3 px-3 bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm rounded-xl border-2 border-[#2b3440] shadow-[0_3px_0_#2b3440] active:translate-y-0.5 transition cursor-pointer">
+          Climb Mt. Silver
+        </button>
+      </div>
+      <div id="region-clear-ending-choices" class="hidden flex flex-col sm:flex-row gap-3">
+        <button id="btn-ending-continue" class="flex-1 py-3 px-3 bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-sm rounded-xl border-2 border-[#2b3440] shadow-[0_3px_0_#2b3440] active:translate-y-0.5 transition cursor-pointer">
+          Continue Journey
+        </button>
+        <button id="btn-ending-restart" class="flex-1 py-3 px-3 bg-amber-400 hover:bg-amber-300 text-[#2b1f00] font-bold text-sm rounded-xl border-2 border-[#2b3440] shadow-[0_3px_0_#2b3440] active:translate-y-0.5 transition cursor-pointer">
+          Start Over
         </button>
       </div>
       <button id="btn-region-clear-ok" class="hidden w-full py-3 bg-emerald-500 hover:bg-emerald-600 text-white font-pixel text-xs rounded-xl border-2 border-[#2b3440] cursor-pointer">
