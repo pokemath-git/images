@@ -1,6 +1,151 @@
 /* =====================================================================
    6. BATTLE LOOP, DAMAGE, TRAINER EXP, BALL DROPS, GYM, CHAMPION & MEWTWO
    ===================================================================== */
+const BURNED_TOWER_BEASTS = [
+  { id: 243, name: 'Raikou',  type: 'electric', level: 50, catchLevel: 60, requiredBadge: 'chuck', badgeLabel: 'Storm Badge' },
+  { id: 245, name: 'Suicune', type: 'water',    level: 50, catchLevel: 60, requiredBadge: 'pryce', badgeLabel: 'Glacier Badge' },
+  { id: 244, name: 'Entei',   type: 'fire',     level: 50, catchLevel: 60, requiredBadge: 'clair', badgeLabel: 'Rising Badge' }
+];
+
+function openBurnedTowerApproachModal(p) {
+  const stageBox = document.getElementById('gym-approach-stage');
+  const bgImg = document.getElementById('gym-approach-bg-img');
+  const scrimEl = document.getElementById('gym-approach-scrim');
+  const lineupEl = document.getElementById('gym-approach-lineup');
+  const fallbackEl = document.getElementById('gym-approach-fallback');
+  const typeBadgeEl = document.getElementById('gym-approach-type-badge');
+  const titleEl = document.getElementById('gym-approach-title');
+
+  state.pendingGymChallenge = {
+    reason: 'Burned Tower Awakening!',
+    challenger: { isBurnedTowerEvent: true }
+  };
+
+  document.getElementById('gym-approach-actions').classList.remove('hidden');
+  document.getElementById('gym-victory-actions').classList.add('hidden');
+
+  const typeStyle = TYPE_BADGE_STYLES.fire || TYPE_BADGE_STYLES.normal;
+  typeBadgeEl.textContent = 'LEGENDARY BEASTS • JOHTO';
+  typeBadgeEl.style.backgroundColor = typeStyle.bg;
+  typeBadgeEl.style.borderColor = typeStyle.border;
+  typeBadgeEl.style.color = typeStyle.text;
+
+  stageBox.style.background = 'linear-gradient(180deg, #1e1b4b 0%, #4c1d95 52%, #7c2d12 100%)';
+
+  const mortyMeta = JOHTO_GYM_LEADERS.find(g => g.id === 'morty');
+  if (mortyMeta && mortyMeta.cityImg) {
+    bgImg.onload = () => {
+      bgImg.classList.remove('hidden');
+      scrimEl.classList.remove('hidden');
+    };
+    bgImg.onerror = () => {
+      bgImg.classList.add('hidden');
+      scrimEl.classList.add('hidden');
+    };
+    bgImg.src = mortyMeta.cityImg;
+  } else {
+    bgImg.classList.add('hidden');
+    scrimEl.classList.add('hidden');
+  }
+
+  titleEl.textContent = 'Ecruteak Burned Tower';
+  lineupEl.innerHTML = '';
+  fallbackEl.classList.add('hidden');
+  fallbackEl.classList.remove('flex');
+
+  BURNED_TOWER_BEASTS.forEach((beast, idx) => {
+    const wrap = document.createElement('div');
+    wrap.style.zIndex = String(15 + idx);
+    wrap.style.marginLeft = '-12px';
+    wrap.style.marginRight = '-12px';
+    wrap.className = 'shrink-0 flex items-end justify-center pb-1 select-none';
+    wrap.innerHTML = `
+      <img src="${frontSprite(beast.id)}" alt="${beast.name}" title="${beast.name} (Lv.${beast.level})"
+           style="height: ${idx === 1 ? 124 : 112}px; width: auto;"
+           class="pixelated object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.85)] anim-float" />
+    `;
+    lineupEl.appendChild(wrap);
+  });
+
+  document.getElementById('gym-approach-msg').textContent =
+    'Smoke rises from the Burned Tower in Ecruteak City! Raikou, Suicune, and Entei awaken! Step inside to confront them?';
+  document.getElementById('modal-gym-approach').classList.remove('hidden');
+}
+
+function startBurnedTowerSequence(p) {
+  state.pendingGymChallenge = null;
+  state.gymBattle = null;
+  p.pendingBurnedTower = false;
+  p.burnedTowerVisited = true;
+  if (!Array.isArray(p.roamingBeasts)) p.roamingBeasts = [];
+
+  const towerStageIdx = STAGES.findIndex(s => s.id === 'johto_volcano');
+  const ecruteakStageIdx = STAGES.findIndex(s => s.region === 'Johto');
+  if (towerStageIdx >= 0) p.stageIndex = towerStageIdx;
+  else if (ecruteakStageIdx >= 0) p.stageIndex = ecruteakStageIdx;
+
+  state.burnedTowerQueue = BURNED_TOWER_BEASTS.map(b => ({ ...b }));
+  saveData();
+  spawnNextBurnedTowerBeast(p);
+}
+
+function spawnNextBurnedTowerBeast(p) {
+  if (!Array.isArray(state.burnedTowerQueue) || state.burnedTowerQueue.length === 0) {
+    state.burnedTowerQueue = null;
+    saveData();
+    setNarration('🌪️ Raikou, Suicune, and Entei fled across Johto! Earn the Storm, Glacier, and Rising Badges to track them down at Lv.60!', 'blue');
+    spawnWildPokemon();
+    return;
+  }
+
+  const nextBeast = state.burnedTowerQueue[0];
+  state.enemy = {
+    id: nextBeast.id,
+    name: nextBeast.name,
+    level: nextBeast.level,
+    hp: 100,
+    maxHp: 100,
+    isShiny: false,
+    isBurnedTowerFlee: true
+  };
+  sfx.levelUp();
+  setNarration(`🔥 A wild Lv.50 ${nextBeast.name} leaped out in the Burned Tower! Solve to confront it!`, 'blue');
+  renderAll();
+  nextQuestion();
+}
+
+function handleBurnedTowerBeastFlee(p) {
+  const eSprite = document.getElementById('enemy-sprite');
+  const currentBeast = state.burnedTowerQueue && state.burnedTowerQueue.length > 0
+    ? state.burnedTowerQueue.shift()
+    : { id: state.enemy.id, name: state.enemy.name, catchLevel: 60 };
+
+  if (!Array.isArray(p.roamingBeasts)) p.roamingBeasts = [];
+  if (!p.roamingBeasts.some(b => b.id === currentBeast.id)) {
+    p.roamingBeasts.push({
+      id: currentBeast.id,
+      name: currentBeast.name,
+      level: 60,
+      caught: false
+    });
+  }
+  saveData();
+
+  state.busy = true;
+  sfx.flee();
+  eSprite.classList.remove('anim-float', 'anim-flee');
+  void eSprite.offsetWidth;
+  eSprite.classList.add('anim-flee');
+  setNarration(`💨 Lv.50 ${currentBeast.name} roared and fled into the Johto wilderness!`, 'amber');
+
+  setTimeout(() => {
+    eSprite.classList.remove('anim-flee');
+    eSprite.classList.add('anim-float');
+    state.busy = false;
+    spawnNextBurnedTowerBeast(p);
+  }, 1350);
+}
+
 function setNarration(msg, tone = 'normal') {
   const el = document.getElementById('narration-text');
   el.textContent = msg;
@@ -289,6 +434,8 @@ function submitAnswer(chosenVal, chosenMoveName = null) {
       if (state.enemy.hp <= 0) {
         if (state.gymBattle) {
           handleGymPokemonDefeated(p);
+        } else if (state.enemy.isBurnedTowerFlee) {
+          handleBurnedTowerBeastFlee(p);
         } else if (state.enemy.isMewtwo) {
           setNarration(`Lv.80 Mewtwo is weakened! Throw your MASTER BALL to catch it!`, 'amber');
           renderAll();
@@ -310,6 +457,8 @@ function submitAnswer(chosenVal, chosenMoveName = null) {
           setNarration(msg, trainerExpRes.leveledUp ? 'blue' : 'amber');
           renderAll();
         }
+      } else if (state.enemy.isBurnedTowerFlee && state.enemy.hp <= 50) {
+        handleBurnedTowerBeastFlee(p);
       } else if (!state.gymBattle && state.enemy.hp <= 35) {
         setNarration(`Wild ${state.enemy.name} is weak and ready to catch! Throw a Poké Ball, Change Poké Ball, or Skip!`, 'amber');
         renderAll();
@@ -667,6 +816,11 @@ function startNextGymLeader(p, challengerOverride = null) {
   const nextChallenger = challengerOverride || getNextChallenger(p);
   state.pendingGymChallenge = null;
 
+  if (nextChallenger && nextChallenger.isBurnedTowerEvent) {
+    startBurnedTowerSequence(p);
+    return;
+  }
+
   if (nextChallenger.isMewtwoBoss) {
     state.gymBattle = null;
     p.stageIndex = STAGES.findIndex(s => s.id === 'cave');
@@ -839,6 +993,8 @@ function handleGymPokemonDefeated(p) {
       p.pendingLegendaryBird = 'articuno';
     } else if (leader.id === 'giovanni') {
       p.pendingLegendaryBird = 'moltres';
+    } else if (leader.id === 'morty' && !p.burnedTowerVisited) {
+      p.pendingBurnedTower = true;
     }
     saveData();
     renderAll();
@@ -998,7 +1154,8 @@ function throwPokeBall() {
     'blue'
   );
 
-  const caughtSuccess = isMewtwo || (Math.random() * 100 < evalInfo.chancePct);
+  const isBurnedTowerBeast = Boolean(state.enemy.isBurnedTowerFlee);
+  const caughtSuccess = !isBurnedTowerBeast && (isMewtwo || (Math.random() * 100 < evalInfo.chancePct));
 
   setTimeout(() => {
     eSprite.style.opacity = '0.15';
@@ -1015,6 +1172,10 @@ function throwPokeBall() {
 
     if (!caughtSuccess) {
       state.busy = false;
+      if (state.enemy.isBurnedTowerFlee) {
+        handleBurnedTowerBeastFlee(p);
+        return;
+      }
       const fleeRate = getInvisibleFleeRate(state.enemy);
       if (fleeRate > 0 && Math.random() < fleeRate) {
         state.busy = true;
@@ -1027,7 +1188,51 @@ function throwPokeBall() {
         p.battlesWon++;
         const fleeDrops = recordPokemonDefeatedRewards(p);
         recordPartnerBattleCompletion(p);
-        if (p.inCeruleanCave) {
+        // Burned Tower awakening event right after Ecruteak Gym (Fog Badge)
+  if ((p.pendingBurnedTower || (p.badges.includes('morty') && !p.burnedTowerVisited))) {
+    openBurnedTowerApproachModal(p);
+    return;
+  }
+
+  // Roaming Lv.60 Raikou (Storm Badge), Suicune (Glacier Badge), and Entei (Rising Badge)
+  if (!p.inCeruleanCave && Array.isArray(p.roamingBeasts) && p.roamingBeasts.length > 0) {
+    const eligibleBeasts = p.roamingBeasts.filter(b => {
+      if (b.caught) return false;
+      const meta = BURNED_TOWER_BEASTS.find(m => m.id === b.id);
+      return meta && (p.badges || []).includes(meta.requiredBadge);
+    });
+    if (eligibleBeasts.length > 0 && Math.random() < 0.25) {
+      const beast = eligibleBeasts[randInt(0, eligibleBeasts.length - 1)];
+      const johtoStages = STAGES.filter(s => s.region === 'Johto');
+      if (johtoStages.length > 0) {
+        const chosenStage = johtoStages[randInt(0, johtoStages.length - 1)];
+        const stIdx = STAGES.findIndex(s => s.id === chosenStage.id);
+        if (stIdx >= 0) p.stageIndex = stIdx;
+      }
+      const isShiny = rollShiny(p);
+      state.enemy = {
+        id: beast.id,
+        name: beast.name,
+        level: 60,
+        hp: 100,
+        maxHp: 100,
+        isShiny,
+        isRoamingBeast: true
+      };
+      setNarration(
+        isShiny
+          ? `✨ A roaming SHINY Lv.60 ${beast.name} appeared in Johto! Weaken it to catch it!`
+          : `⚡ A roaming Lv.60 ${beast.name} appeared in Johto! Weaken it to catch it!`,
+        'blue'
+      );
+      renderAll();
+      if (isShiny) triggerShinyBurst('enemy');
+      nextQuestion();
+      return;
+    }
+  }
+
+  if (p.inCeruleanCave) {
           p.ceruleanCaveWins = (p.ceruleanCaveWins || 0) + 1;
         } else {
           state.gymProgressWins++;
@@ -1079,6 +1284,13 @@ function throwPokeBall() {
     if (isMewtwo) {
       p.inCeruleanCave = false;
       p.ceruleanCaveWins = 0;
+      p.pokeballs.ultra_ball = (p.pokeballs.ultra_ball || 0) + 1;
+      catchDrops.push('+1 Ultra Ball');
+    } else if (state.enemy.isRoamingBeast) {
+      if (Array.isArray(p.roamingBeasts)) {
+        const entry = p.roamingBeasts.find(b => b.id === state.enemy.id);
+        if (entry) entry.caught = true;
+      }
       p.pokeballs.ultra_ball = (p.pokeballs.ultra_ball || 0) + 1;
       catchDrops.push('+1 Ultra Ball');
     } else if (state.enemy.isLegendaryBird) {
@@ -1142,7 +1354,12 @@ function skipCatch() {
     awardTrainerExp(p, state.enemy.id, state.enemy.level, false);
   }
 
-  if (state.enemy.isLegendaryBird) {
+  if (state.enemy.isBurnedTowerFlee) {
+    handleBurnedTowerBeastFlee(p);
+    return;
+  }
+
+  if (state.enemy.isLegendaryBird || state.enemy.isRoamingBeast) {
     saveData();
     spawnWildPokemon();
     return;
