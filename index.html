@@ -189,6 +189,7 @@
           <p id="question-text" class="text-base sm:text-xl font-bold text-[#1f2933] leading-snug">
             Loading battle math...
           </p>
+          <div id="question-visual" class="hidden mt-2 flex justify-center items-center"></div>
         </div>
 
         <!-- Ready-to-Catch Banner (Replaces Question Card during Catch Phase) -->
@@ -1018,6 +1019,83 @@
           <button id="btn-relaunch-guide" class="py-3 px-4 bg-[#1e293b] hover:bg-[#334155] border border-[#334155] text-amber-300 font-extrabold text-xs sm:text-sm rounded-xl transition cursor-pointer">Relaunch Guide</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Trainer Rank-Up Celebration Modal -->
+  <div id="modal-rank-up" class="hidden fixed inset-0 z-[65] bg-black/85 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4">
+    <div class="rank-up-card relative w-full max-w-[440px] rounded-[26px] border-[3.5px] border-[#facc15] p-5 sm:p-6 text-white shadow-[0_24px_60px_rgba(0,0,0,0.75)] anim-pop overflow-hidden">
+
+      <!-- Top Header: Trophy + Label & Read Aloud Button -->
+      <div class="flex items-center justify-between gap-2 mb-4">
+        <div class="flex items-center gap-1.5 text-[#facc15] text-xs sm:text-sm font-extrabold uppercase tracking-wider">
+          <span>🏆</span>
+          <span>NEW TRAINER RANK!</span>
+        </div>
+        <button id="btn-rankup-read" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs sm:text-sm font-extrabold transition cursor-pointer active:scale-95">
+          <span>🔊</span>
+          <span>Read</span>
+        </button>
+      </div>
+
+      <!-- Center Glowing Emblem + Floating Confetti Dots -->
+      <div class="relative flex items-center justify-center my-4 sm:my-5 h-32">
+        <span class="rank-confetti-dot bg-[#f59e0b] w-2.5 h-2.5" style="top: 44%; left: 10%; animation-delay: 0s;"></span>
+        <span class="rank-confetti-dot bg-[#60a5fa] w-3 h-3" style="top: 22%; left: 22%; animation-delay: 0.25s;"></span>
+        <span class="rank-confetti-dot bg-[#f472b6] w-2.5 h-2.5" style="top: 32%; left: 34%; animation-delay: 0.5s;"></span>
+        <span class="rank-confetti-dot bg-[#fbbf24] w-2.5 h-2.5" style="top: 46%; right: 35%; animation-delay: 0.15s;"></span>
+        <span class="rank-confetti-dot bg-[#a78bfa] w-3 h-3" style="top: 20%; right: 22%; animation-delay: 0.4s;"></span>
+        <span class="rank-confetti-dot bg-[#f87171] w-2.5 h-2.5" style="top: 30%; right: 10%; animation-delay: 0.65s;"></span>
+
+        <div class="w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-gradient-to-b from-[#fde047] via-[#facc15] to-[#f59e0b] border-[4px] border-white shadow-[0_0_32px_rgba(250,204,21,0.55)] flex items-center justify-center anim-float">
+          <span id="rankup-emblem-icon" class="text-5xl sm:text-6xl select-none drop-shadow">🌿</span>
+        </div>
+      </div>
+
+      <!-- Praise Line & New Rank Title -->
+      <div class="text-center mb-3.5">
+        <p id="rankup-praise-line" class="text-sm sm:text-base font-extrabold text-[#fde047] mb-1">
+          Way to go, Chloe!
+        </p>
+        <h2 id="rankup-title" class="text-3xl sm:text-4xl font-black text-white tracking-tight leading-tight">
+          Math Explorer!
+        </h2>
+      </div>
+
+      <!-- Rank Transition Pill (Previous Rank -> New Rank) -->
+      <div class="flex justify-center mb-4">
+        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-black/35 border border-white/15 text-xs sm:text-sm font-extrabold">
+          <span id="rankup-prev-badge" class="text-slate-200">🌱 Rising Star</span>
+          <span class="text-[#facc15]">→</span>
+          <span id="rankup-next-badge" class="text-[#facc15]">🌿 Math Explorer</span>
+        </div>
+      </div>
+
+      <!-- Main Celebration Subtitle -->
+      <p id="rankup-subtitle" class="text-center text-base sm:text-lg font-extrabold text-white leading-snug mb-4 px-1">
+        Awesome streak! You unlocked Grade 2–level bonus challenges!
+      </p>
+
+      <!-- Unlocked Topics Box -->
+      <div class="rounded-2xl bg-[#312e81]/65 border border-[#6366f1]/45 px-4 py-3 text-center mb-3">
+        <p class="text-xs sm:text-sm font-bold text-slate-100 leading-relaxed">
+          <span class="text-[#facc15] font-extrabold">✨ Unlocked:</span>
+          <span id="rankup-unlocked-text">Numbers up to 50, the 10s table, comparing fractions &amp; clock minutes!</span>
+        </p>
+      </div>
+
+      <!-- Reassurance Box -->
+      <div class="rounded-2xl bg-[#0c2e4e]/85 border border-[#0284c7]/50 px-4 py-3 text-center mb-4">
+        <p class="text-xs sm:text-sm font-semibold text-sky-100 leading-relaxed">
+          <span class="font-extrabold text-white">💡 No pressure!</span> You still have Visual Hints anytime — and if anything feels tricky, the game adjusts right back.
+        </p>
+      </div>
+
+      <!-- Primary Action Button -->
+      <button id="btn-rankup-battle" type="button" class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-b from-[#22c55e] to-[#16a34a] hover:from-[#4ade80] hover:to-[#22c55e] active:translate-y-0.5 border-2 border-[#86efac] text-white font-extrabold text-base sm:text-lg shadow-[0_5px_0_#0f5c2b] transition cursor-pointer flex items-center justify-center gap-2">
+        <span>Awesome! Let's Battle!</span>
+        <span>⚡</span>
+      </button>
     </div>
   </div>
 
