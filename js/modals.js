@@ -1,3 +1,80 @@
+const TRAINER_RANK_LADDER = {
+  'grade1:5':       { name: 'Number Rookie',    icon: '🥚', headline: 'Great start! You unlocked Within 5 challenges!',                  unlocked: 'Counting & adding numbers up to 5!' },
+  'grade1:10':      { name: 'Math Starter',     icon: '✨', headline: 'Nice work! You unlocked Within 10 challenges!',                 unlocked: 'Number bonds to 10, addition & subtraction!' },
+  'grade1:bridge10':{ name: 'Ten-Frame Scout',  icon: '🔟', headline: 'Awesome job! You unlocked Making-10 strategies!',               unlocked: 'Bridging through 10 & mental math shortcuts!' },
+  'grade1:20':      { name: 'Rising Star',      icon: '🌱', headline: 'Way to go! You mastered Grade 1 math up to 20!',                unlocked: 'Numbers up to 20, doubles & halves!' },
+  'grade2:50':      { name: 'Math Explorer',    icon: '🌿', headline: 'Awesome streak! You unlocked Grade 2–level bonus challenges!',  unlocked: 'Numbers up to 50, the 10s table, comparing fractions & clock minutes!' },
+  'grade2:100':     { name: 'Number Ranger',    icon: '🧭', headline: 'Superb! You unlocked full Grade 2 challenges up to 100!',       unlocked: '2-digit addition & subtraction up to 100, coins & quarters!' },
+  'grade3:200':     { name: 'Math Challenger',  icon: '⚡', headline: 'Incredible! You unlocked Grade 3–level bonus challenges!',      unlocked: 'Numbers up to 200, multiplication tables & unit fractions!' },
+  'grade3:500':     { name: 'Number Ninja',     icon: '🥷', headline: 'Unstoppable! You unlocked Grade 3 mastery up to 500!',          unlocked: '3-digit operations up to 500, division & elapsed time!' },
+  'grade4_5:1000':  { name: 'Math Champion',    icon: '🏅', headline: 'Amazing! You unlocked Grade 4–level bonus challenges!',         unlocked: 'Numbers up to 1,000, multi-digit multiplication & equivalent fractions!' },
+  'grade4_5:10000': { name: 'Math Grandmaster', icon: '👑', headline: 'Legendary! You reached the highest Trainer Rank!',              unlocked: 'Numbers up to 10,000, long division & advanced problem solving!' }
+};
+
+function getRankMetaForTier(gradeId, range) {
+  const key = `${gradeId}:${range}`;
+  if (TRAINER_RANK_LADDER[key]) return TRAINER_RANK_LADDER[key];
+  const gMeta = ONTARIO_GRADE_CURRICULUM[gradeId] || ONTARIO_GRADE_CURRICULUM.grade1;
+  return {
+    name: `${gMeta.label} Ace`,
+    icon: gMeta.icon || '🌟',
+    headline: `Awesome streak! You unlocked ${gMeta.label} challenges!`,
+    unlocked: `Numbers up to ${Number(range).toLocaleString()} & new battle challenges!`
+  };
+}
+
+function speakRankUpMessage(text) {
+  if (!('speechSynthesis' in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.rate = 0.98;
+    utter.pitch = 1.08;
+    window.speechSynthesis.speak(utter);
+  } catch (e) {}
+}
+
+function openTrainerRankUpModal({ playerName, prevGradeId, prevRange, nextGradeId, nextRange }) {
+  const prevRank = getRankMetaForTier(prevGradeId, prevRange);
+  const nextRank = getRankMetaForTier(nextGradeId, nextRange);
+  const trainerName = (playerName || 'Trainer').trim();
+
+  document.getElementById('rankup-emblem-icon').textContent = nextRank.icon;
+  document.getElementById('rankup-praise-line').textContent = `Way to go, ${trainerName}!`;
+  document.getElementById('rankup-title').textContent = `${nextRank.name}!`;
+  document.getElementById('rankup-prev-badge').textContent = `${prevRank.icon} ${prevRank.name}`;
+  document.getElementById('rankup-next-badge').textContent = `${nextRank.icon} ${nextRank.name}`;
+  document.getElementById('rankup-subtitle').textContent = nextRank.headline;
+  document.getElementById('rankup-unlocked-text').textContent = nextRank.unlocked;
+
+  const speechScript = `New Trainer Rank! Way to go, ${trainerName}! ${nextRank.name}! ${nextRank.headline} Unlocked: ${nextRank.unlocked}`;
+
+  const readBtn = document.getElementById('btn-rankup-read');
+  if (readBtn) {
+    readBtn.onclick = () => {
+      sfx.click();
+      speakRankUpMessage(speechScript);
+    };
+  }
+
+  const battleBtn = document.getElementById('btn-rankup-battle');
+  if (battleBtn) {
+    battleBtn.onclick = () => {
+      sfx.click();
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+      document.getElementById('modal-rank-up').classList.add('hidden');
+      const pending = state.pendingRankUpCallback;
+      state.pendingRankUpCallback = null;
+      if (typeof pending === 'function') pending();
+    };
+  }
+
+  sfx.levelUp();
+  document.getElementById('modal-rank-up').classList.remove('hidden');
+}
+
 function openNicknameModal(uid, onComplete = null) {
   const p = getActiveProfile();
   const mon = p ? p.caught.find(c => c.uid === uid) : null;

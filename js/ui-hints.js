@@ -232,6 +232,85 @@ function renderBattleMatchupBadges(partner, enemy) {
   }
 }
 
+function buildAnalogClockSvg(hour, mins, options = {}) {
+  const {
+    sizeClass = 'w-44 h-44 sm:w-48 sm:h-48',
+    addHours = 0,
+    animateSweep = false
+  } = options;
+
+  const startHourAngle = (((hour % 12) + (mins || 0) / 60) * 30) - 90;
+  const deltaDeg = (addHours || 0) * 30;
+  const minAngle = ((mins || 0) * 6) - 90;
+  const hRad = startHourAngle * (Math.PI / 180);
+  const mRad = minAngle * (Math.PI / 180);
+  const hx = 100 + Math.cos(hRad) * 44;
+  const hy = 100 + Math.sin(hRad) * 44;
+  const mx = 100 + Math.cos(mRad) * 66;
+  const my = 100 + Math.sin(mRad) * 66;
+
+  let sweepOverlay = '';
+  if (deltaDeg > 0) {
+    const endHourAngle = startHourAngle + deltaDeg;
+    const arcR = 31;
+    const arcX1 = 100 + Math.cos(startHourAngle * Math.PI / 180) * arcR;
+    const arcY1 = 100 + Math.sin(startHourAngle * Math.PI / 180) * arcR;
+    const arcX2 = 100 + Math.cos(endHourAngle * Math.PI / 180) * arcR;
+    const arcY2 = 100 + Math.sin(endHourAngle * Math.PI / 180) * arcR;
+    sweepOverlay = `
+      <!-- Faint dashed starting hour hand -->
+      <line x1="100" y1="100" x2="${hx.toFixed(1)}" y2="${hy.toFixed(1)}" stroke="#f87171" stroke-opacity="0.32" stroke-width="4" stroke-dasharray="3 3" stroke-linecap="round"/>
+      <!-- Curved sweep path showing +hours -->
+      <path d="M ${arcX1.toFixed(1)} ${arcY1.toFixed(1)} A ${arcR} ${arcR} 0 0 1 ${arcX2.toFixed(1)} ${arcY2.toFixed(1)}"
+            fill="none" stroke="#facc15" stroke-width="2.5" stroke-linecap="round" class="nl-hop-path" style="animation-delay:0.25s" />
+    `;
+  }
+
+  let ticksAndNums = '';
+  for (let i = 1; i <= 12; i++) {
+    const ang = (i * 30 - 90) * (Math.PI / 180);
+    const nx = 100 + Math.cos(ang) * 62;
+    const ny = 100 + Math.sin(ang) * 62 + 4;
+    const mxOut = 100 + Math.cos(ang) * 90;
+    const myOut = 100 + Math.sin(ang) * 90 + 3;
+    const minLabel = i === 12 ? ':00' : ':' + String(i * 5).padStart(2, '0');
+    ticksAndNums += `
+      <text x="${mxOut.toFixed(1)}" y="${myOut.toFixed(1)}" text-anchor="middle" fill="#60a5fa" font-size="8.5" font-weight="bold">${minLabel}</text>
+      <text x="${nx.toFixed(1)}" y="${ny.toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="bold">${i}</text>
+    `;
+  }
+
+  // Minute tick dots around the dial so Grade 3-5 exact minutes (e.g., 3:17) are also readable
+  let minuteDots = '';
+  for (let m = 0; m < 60; m++) {
+    if (m % 5 === 0) continue;
+    const mAng = (m * 6 - 90) * (Math.PI / 180);
+    const dx = 100 + Math.cos(mAng) * 72;
+    const dy = 100 + Math.sin(mAng) * 72;
+    minuteDots += `<circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="1" fill="#64748b" />`;
+  }
+
+  const hourHandHtml = animateSweep && deltaDeg > 0
+    ? `<g class="clock-hour-sweep" style="--hour-delta-deg: ${deltaDeg}deg;">
+         <line x1="100" y1="100" x2="${hx.toFixed(1)}" y2="${hy.toFixed(1)}" stroke="#f87171" stroke-width="5.5" stroke-linecap="round"/>
+       </g>`
+    : `<line x1="100" y1="100" x2="${hx.toFixed(1)}" y2="${hy.toFixed(1)}" stroke="#f87171" stroke-width="5.5" stroke-linecap="round"/>`;
+
+  return `
+    <svg viewBox="0 0 200 200" class="${sizeClass}">
+      <circle cx="100" cy="100" r="76" fill="#131c2e" stroke="#64748b" stroke-width="3"/>
+      ${minuteDots}
+      ${ticksAndNums}
+      ${sweepOverlay}
+      <!-- Minute hand -->
+      <line x1="100" y1="100" x2="${mx.toFixed(1)}" y2="${my.toFixed(1)}" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round"/>
+      <!-- Short red hour hand -->
+      ${hourHandHtml}
+      <circle cx="100" cy="100" r="5" fill="#facc15"/>
+    </svg>
+  `;
+}
+
 function renderQuestion() {
   const q = state.currentQ;
   const p = getActiveProfile();
@@ -239,6 +318,21 @@ function renderQuestion() {
 
   document.getElementById('question-tag').textContent = q.conceptLabel;
   document.getElementById('question-text').textContent = q.promptText;
+
+  const qVis = document.getElementById('question-visual');
+  if (qVis) {
+    if (q.helperData && q.helperData.type === 'clock' && q.helperData.mode === 'read') {
+      qVis.innerHTML = buildAnalogClockSvg(q.helperData.hour, q.helperData.mins, {
+        sizeClass: 'w-32 h-32 sm:w-36 sm:h-36 drop-shadow-sm',
+        addHours: 0,
+        animateSweep: false
+      });
+      qVis.classList.remove('hidden');
+    } else {
+      qVis.innerHTML = '';
+      qVis.classList.add('hidden');
+    }
+  }
 
   const isCatchReady = !state.gymBattle && state.enemy.hp <= 35;
   if (p.settings.helperMode === 'always' && !isCatchReady) {
@@ -344,8 +438,12 @@ function openHintModal() {
     tabsWrap.classList.add('hidden');
     visualStage.classList.add('hidden');
     if (q.concept === 'time') {
-      const mm = q.helperData.mins === 0 ? '00' : String(q.helperData.mins);
-      instruction.textContent = `Start at ${q.helperData.hour}:${mm} and add ${q.helperData.addHours} hour${q.helperData.addHours === 1 ? '' : 's'}.`;
+      if (q.helperData.mode === 'read') {
+        instruction.textContent = 'Look at the short red hand for the hour, and the long blue hand for the minutes.';
+      } else {
+        const mm = String(q.helperData.mins || 0).padStart(2, '0');
+        instruction.textContent = `Start at ${q.helperData.hour}:${mm} and add ${q.helperData.addHours} hour${q.helperData.addHours === 1 ? '' : 's'}.`;
+      }
     } else if (q.concept === 'money') {
       instruction.textContent = 'Add the coin values together (Quarter = 25¢, Dime = 10¢, Nickel = 5¢).';
     } else if (q.concept === 'fractions') {
@@ -362,8 +460,12 @@ function openHintModal() {
     visualStage.classList.remove('hidden');
     if (q.concept === 'clock' || q.concept === 'time') {
       tabsWrap.classList.add('hidden');
-      const mm = q.helperData.mins === 0 ? '00' : String(q.helperData.mins);
-      instruction.textContent = `Start at ${q.helperData.hour}:${mm}, then move the short red hour hand forward ${q.helperData.addHours} hour${q.helperData.addHours === 1 ? '' : 's'}!`;
+      if (q.helperData.mode === 'read') {
+        instruction.textContent = 'Read the short red hour hand first, then count the minutes on the outer blue ring!';
+      } else {
+        const mm = String(q.helperData.mins || 0).padStart(2, '0');
+        instruction.textContent = `Start at ${q.helperData.hour}:${mm}, then move the short red hour hand forward ${q.helperData.addHours} hour${q.helperData.addHours === 1 ? '' : 's'}!`;
+      }
     } else if (q.concept === 'money') {
       tabsWrap.classList.add('hidden');
       instruction.textContent = 'Count the big coins first, then add the smaller coins!';
@@ -456,66 +558,35 @@ function renderHintVisual() {
 
   if (q.concept === 'time') {
     const h = q.helperData;
-    const startHourAngle = (((h.hour % 12) + (h.mins || 0) / 60) * 30) - 90;
-    const deltaDeg = (h.addHours || 1) * 30;
-    const minAngle = ((h.mins || 0) * 6) - 90;
-    const hRad = startHourAngle * (Math.PI / 180);
-    const mRad = minAngle * (Math.PI / 180);
-    const hx = 100 + Math.cos(hRad) * 44;
-    const hy = 100 + Math.sin(hRad) * 44;
-    const mx = 100 + Math.cos(mRad) * 66;
-    const my = 100 + Math.sin(mRad) * 66;
-
-    // Curved directional arc showing the hour hand moving forward
-    const endHourAngle = startHourAngle + deltaDeg;
-    const arcR = 31;
-    const arcX1 = 100 + Math.cos(startHourAngle * Math.PI / 180) * arcR;
-    const arcY1 = 100 + Math.sin(startHourAngle * Math.PI / 180) * arcR;
-    const arcX2 = 100 + Math.cos(endHourAngle * Math.PI / 180) * arcR;
-    const arcY2 = 100 + Math.sin(endHourAngle * Math.PI / 180) * arcR;
-
-    let ticksAndNums = '';
-    for (let i = 1; i <= 12; i++) {
-      const ang = (i * 30 - 90) * (Math.PI / 180);
-      const nx = 100 + Math.cos(ang) * 62;
-      const ny = 100 + Math.sin(ang) * 62 + 4;
-      const mxOut = 100 + Math.cos(ang) * 90;
-      const myOut = 100 + Math.sin(ang) * 90 + 3;
-      const minLabel = i === 12 ? ':00' : ':' + String(i * 5).padStart(2, '0');
-      ticksAndNums += `
-        <text x="${mxOut.toFixed(1)}" y="${myOut.toFixed(1)}" text-anchor="middle" fill="#60a5fa" font-size="8.5" font-weight="bold">${minLabel}</text>
-        <text x="${nx.toFixed(1)}" y="${ny.toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="bold">${i}</text>
-      `;
-    }
+    const isReadMode = h.mode === 'read';
+    const clockSvg = buildAnalogClockSvg(h.hour, h.mins, {
+      sizeClass: 'w-44 h-44 sm:w-48 sm:h-48',
+      addHours: isReadMode ? 0 : (h.addHours || 1),
+      animateSweep: !isReadMode
+    });
 
     const pillHtml = state.answerRevealed
       ? `<span class="px-3 py-0.5 rounded-lg bg-[#103829] border border-[#22c55e] text-[#4ade80] font-extrabold tracking-wider">${q.answer}</span>`
       : `<span class="px-2.5 py-0.5 rounded-lg bg-[#3b3014] border border-[#ca8a04] text-[#facc15] font-extrabold tracking-wider">?:??</span>`;
 
+    const hourLegend = isReadMode
+      ? `Short = Hour (${h.hour})`
+      : `Short = Hour (+${h.addHours})`;
+    const minValPad = String(h.mins || 0).padStart(2, '0');
+    const minLegend = isReadMode
+      ? `Long = Minutes (:${minValPad})`
+      : `Long = Minutes`;
+    const footerLabel = isReadMode ? 'Time shown:' : 'New time:';
+
     stage.innerHTML = `
       <div class="flex flex-col items-center gap-2 anim-slide-up">
-        <svg viewBox="0 0 200 200" class="w-44 h-44 sm:w-48 sm:h-48">
-          <circle cx="100" cy="100" r="76" fill="#131c2e" stroke="#64748b" stroke-width="3"/>
-          ${ticksAndNums}
-          <!-- Faint dashed starting hour hand -->
-          <line x1="100" y1="100" x2="${hx.toFixed(1)}" y2="${hy.toFixed(1)}" stroke="#f87171" stroke-opacity="0.32" stroke-width="4" stroke-dasharray="3 3" stroke-linecap="round"/>
-          <!-- Curved sweep path showing +hours -->
-          <path d="M ${arcX1.toFixed(1)} ${arcY1.toFixed(1)} A ${arcR} ${arcR} 0 0 1 ${arcX2.toFixed(1)} ${arcY2.toFixed(1)}"
-                fill="none" stroke="#facc15" stroke-width="2.5" stroke-linecap="round" class="nl-hop-path" style="animation-delay:0.25s" />
-          <!-- Minute hand -->
-          <line x1="100" y1="100" x2="${mx.toFixed(1)}" y2="${my.toFixed(1)}" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round"/>
-          <!-- Animated rotating short red hour hand -->
-          <g class="clock-hour-sweep" style="--hour-delta-deg: ${deltaDeg}deg;">
-            <line x1="100" y1="100" x2="${hx.toFixed(1)}" y2="${hy.toFixed(1)}" stroke="#f87171" stroke-width="5.5" stroke-linecap="round"/>
-          </g>
-          <circle cx="100" cy="100" r="5" fill="#facc15"/>
-        </svg>
+        ${clockSvg}
         <div class="flex items-center gap-4 text-xs font-bold">
-          <span class="flex items-center gap-1.5 text-[#f87171]"><span class="w-3 h-1.5 rounded-full bg-[#f87171] inline-block"></span>Short = Hour (+${h.addHours})</span>
-          <span class="flex items-center gap-1.5 text-[#38bdf8]"><span class="w-3 h-1.5 rounded-full bg-[#38bdf8] inline-block"></span>Long = Minutes</span>
+          <span class="flex items-center gap-1.5 text-[#f87171]"><span class="w-3 h-1.5 rounded-full bg-[#f87171] inline-block"></span>${hourLegend}</span>
+          <span class="flex items-center gap-1.5 text-[#38bdf8]"><span class="w-3 h-1.5 rounded-full bg-[#38bdf8] inline-block"></span>${minLegend}</span>
         </div>
         <div class="text-sm font-extrabold text-white mt-0.5">
-          New time: ${pillHtml}
+          ${footerLabel} ${pillHtml}
         </div>
       </div>
     `;

@@ -325,21 +325,66 @@ function generateProblem(rangeOverride = null) {
       helperData = { type: 'numberline', start: bill, jump: -cost, target: answer, max: bill };
     }
   } else if (concept === 'time') {
-    const hour = randInt(1, 10);
-    const minsList = gradeId === 'grade1'
-      ? (range === '20' ? [0, 30] : [0])
-      : gradeId === 'grade2'
+    const padM = (m) => (m < 10 ? '0' + m : String(m));
+    // Ontario Curriculum:
+    // Grade 1: read analog clocks to the hour (within 10/bridge10) & half-hour (within 20)
+    // Grade 2: read analog clocks to the quarter-hour (:00, :15, :30, :45) & elapsed hours
+    // Grade 3: read analog clocks to 5-minute & 1-minute intervals & elapsed hours
+    // Grade 4-5: read analog clocks to the exact minute & elapsed hours
+    const isReadClock = gradeId === 'grade1' ? true : Math.random() < 0.6;
+
+    if (isReadClock) {
+      const hour = randInt(1, 12);
+      let mins = 0;
+      if (gradeId === 'grade1') {
+        mins = range === '20' ? [0, 30][randInt(0, 1)] : 0;
+      } else if (gradeId === 'grade2') {
+        mins = [0, 15, 30, 45][randInt(0, 3)];
+      } else if (gradeId === 'grade3') {
+        mins = Math.random() < 0.7 ? randInt(0, 11) * 5 : randInt(0, 59);
+      } else {
+        mins = randInt(0, 59);
+      }
+      answer = `${hour}:${padM(mins)}`;
+      strategy = 'countingOn';
+      equationText = `Read Clock = ?`;
+      const readPrompts = [
+        `What time does the clock show?`,
+        `Look at the clock. What time is it?`,
+        `${partnerLabel} checks the clock. What time does it show?`
+      ];
+      promptText = readPrompts[randInt(0, readPrompts.length - 1)];
+      helperData = {
+        type: 'clock',
+        mode: 'read',
+        hour,
+        mins,
+        addHours: 0,
+        targetHour: hour,
+        damageVal: hour
+      };
+    } else {
+      const hour = randInt(1, 10);
+      const minsList = gradeId === 'grade2'
         ? [0, 15, 30, 45]
         : [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
-    const mins = minsList[randInt(0, minsList.length - 1)];
-    const addHours = gradeId === 'grade1' ? randInt(1, 2) : randInt(1, 4);
-    const targetHour = hour + addHours;
-    const padM = (m) => (m < 10 ? '0' + m : String(m));
-    answer = `${targetHour}:${padM(mins)}`;
-    strategy = 'countingOn';
-    equationText = `${hour}:${padM(mins)} + ${addHours} hr = ?`;
-    promptText = `The clock shows ${hour}:${padM(mins)}. In ${addHours} hour${addHours === 1 ? '' : 's'}, what time will it be?`;
-    helperData = { type: 'clock', hour, mins, addHours, targetHour, damageVal: targetHour };
+      const mins = minsList[randInt(0, minsList.length - 1)];
+      const addHours = randInt(1, 4);
+      const targetHour = hour + addHours;
+      answer = `${targetHour}:${padM(mins)}`;
+      strategy = 'countingOn';
+      equationText = `${hour}:${padM(mins)} + ${addHours} hr = ?`;
+      promptText = `The clock shows ${hour}:${padM(mins)}. In ${addHours} hour${addHours === 1 ? '' : 's'}, what time will it be?`;
+      helperData = {
+        type: 'clock',
+        mode: 'elapsed',
+        hour,
+        mins,
+        addHours,
+        targetHour,
+        damageVal: targetHour
+      };
+    }
   } else if (concept === 'joining') {
     if (range === 'bridge10') {
       a = randInt(6, 9);
@@ -414,10 +459,27 @@ function generateProblem(rangeOverride = null) {
   const choicesSet = new Set([answer]);
   if (concept === 'time') {
     const hr = helperData.targetHour;
-    const mm = helperData.mins < 10 ? '0' + helperData.mins : String(helperData.mins);
-    const candidates = [`${hr - 1}:${mm}`, `${hr + 1}:${mm}`, `${hr}:${mm === '00' ? '30' : '00'}`, `${Math.max(1, hr - 2)}:${mm}`];
+    const mVal = helperData.mins || 0;
+    const padM = (m) => (m < 10 ? '0' + m : String(m));
+    const wrapHr = (h) => (((h - 1) % 12) + 12) % 12 + 1;
+    const mm = padM(mVal);
+    const altMins1 = mVal === 0 ? '30' : padM((mVal + 30) % 60);
+    const altMins2 = mVal === 0 ? '15' : padM((mVal + 15) % 60);
+    const altMins3 = mVal % 5 === 0 ? padM((mVal + 5) % 60) : padM((mVal + 1) % 60);
+    // Common beginner mistake: reading minute hand position as the hour or hour hand as minutes
+    const minHandAsHour = mVal === 0 ? 12 : Math.max(1, Math.min(12, Math.round(mVal / 5) || 12));
+    const hourHandAsMin = padM((hr % 12) * 5);
+
+    const candidates = [
+      `${wrapHr(hr + 1)}:${mm}`,
+      `${wrapHr(hr - 1)}:${mm}`,
+      `${hr}:${altMins1}`,
+      `${hr}:${altMins2}`,
+      `${hr}:${altMins3}`,
+      `${minHandAsHour}:${hourHandAsMin}`
+    ];
     for (const c of candidates) {
-      if (choicesSet.size < 4) choicesSet.add(c);
+      if (choicesSet.size < 4 && c !== answer) choicesSet.add(c);
     }
   } else {
     const step = maxTotal >= 500 ? 10 : maxTotal >= 100 ? 5 : 1;
@@ -450,7 +512,15 @@ function generateProblem(rangeOverride = null) {
     skillSubcategory = (gradeId === 'grade1' || gradeId === 'grade2') ? 'Canadian Coins (¢)' : 'Making Change ($)';
   } else if (concept === 'time') {
     skillCategory = 'time';
-    skillSubcategory = gradeId === 'grade1' ? 'Hours & Half-Hours' : 'Quarter & 5-Minute Intervals';
+    if (helperData.mode === 'read') {
+      skillSubcategory = gradeId === 'grade1'
+        ? 'Reading Clocks (Hours & Half-Hours)'
+        : gradeId === 'grade2'
+          ? 'Reading Clocks (Quarter-Hours)'
+          : 'Reading Clocks (5-Min & Exact Minutes)';
+    } else {
+      skillSubcategory = 'Elapsed Time (Hours)';
+    }
   } else if (concept === 'joining') {
     skillCategory = 'addition';
     if (range === 'bridge10') {

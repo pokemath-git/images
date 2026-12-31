@@ -132,7 +132,9 @@ function submitAnswer(chosenVal, chosenMoveName = null) {
         const idx = ladder.indexOf(p.settings.range);
         const sPct = Math.round(winAcc * 100);
 
-        const prevTierInfo = getTierInfoForSettings(currentGradeId, p.settings.range);
+        const prevGradeId = currentGradeId;
+        const prevRange = p.settings.range;
+        const prevTierInfo = getTierInfoForSettings(currentGradeId, prevRange);
         if (idx >= 0 && idx < ladder.length - 1) {
           p.settings.range = ladder[idx + 1];
           p.recentResults = [];
@@ -145,6 +147,13 @@ function submitAnswer(chosenVal, chosenMoveName = null) {
             reason: `Steady mastery: ${winCorrect}/${winTotal} correct (${sPct}%) in rolling window`,
             type: 'auto'
           });
+          state.pendingRankUp = {
+            playerName: p.name,
+            prevGradeId,
+            prevRange,
+            nextGradeId: currentGradeId,
+            nextRange: p.settings.range
+          };
           autoDifficultyNote = ` 📈 Great mastery! Stepped up to ${gradeMeta.label} (${newTierInfo.title.split('—')[1]?.trim() || 'Up to ' + p.settings.range})!`;
         } else if (idx === ladder.length - 1) {
           const gradeIdx = ONTARIO_GRADE_ORDER.indexOf(currentGradeId);
@@ -167,6 +176,13 @@ function submitAnswer(chosenVal, chosenMoveName = null) {
               reason: `Mastered ${gradeMeta.label} (${winCorrect}/${winTotal} correct, ${sPct}%) — unlocked Fractions & ${nextGradeMeta.label}!`,
               type: 'auto'
             });
+            state.pendingRankUp = {
+              playerName: p.name,
+              prevGradeId,
+              prevRange,
+              nextGradeId,
+              nextRange
+            };
             autoDifficultyNote = ` 🎓 Level Up! Advanced to ${nextGradeMeta.label} (Fractions unlocked, Up to ${nextRange})!`;
           }
         }
@@ -297,6 +313,11 @@ function submitAnswer(chosenVal, chosenMoveName = null) {
       } else if (!state.gymBattle && state.enemy.hp <= 35) {
         setNarration(`Wild ${state.enemy.name} is weak and ready to catch! Throw a Poké Ball, Change Poké Ball, or Skip!`, 'amber');
         renderAll();
+      } else if (state.pendingRankUp) {
+        const rankPayload = state.pendingRankUp;
+        state.pendingRankUp = null;
+        state.pendingRankUpCallback = () => nextQuestion();
+        openTrainerRankUpModal(rankPayload);
       } else {
         nextQuestion();
       }
