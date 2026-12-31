@@ -228,6 +228,17 @@ const CERULEAN_CAVE_POOL = [
   { id: 55, name: 'Golduck' }
 ];
 
+const MT_SILVER_POOL = [
+  { id: 217, name: 'Ursaring' },
+  { id: 232, name: 'Donphan' },
+  { id: 215, name: 'Sneasel' },
+  { id: 221, name: 'Piloswine' },
+  { id: 247, name: 'Pupitar' },
+  { id: 42,  name: 'Golbat' },
+  { id: 126, name: 'Magmar' },
+  { id: 125, name: 'Electabuzz' }
+];
+
 const MOVE_NAMES_DEFAULT = ['TACKLE', 'QUICK ATTACK', 'SWIFT', 'SLAM'];
 const frontSprite = (id, isShiny = false) =>
   `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${isShiny ? 'shiny/' : ''}${id}.png`;
@@ -854,10 +865,13 @@ const GYM_LEADER_SPRITES = {
   koga_e4: 'https://play.pokemonshowdown.com/sprites/trainers/koga.png',
   bruno_johto: 'https://play.pokemonshowdown.com/sprites/trainers/bruno.png',
   karen: 'https://play.pokemonshowdown.com/sprites/trainers/karen.png',
-  lance: 'https://play.pokemonshowdown.com/sprites/trainers/lance.png'
+  lance: 'https://play.pokemonshowdown.com/sprites/trainers/lance.png',
+  red: 'https://play.pokemonshowdown.com/sprites/trainers/red.png'
 };
 
 const INDIGO_PLATEAU_IMG = 'https://pokemath-git.github.io/images/Indigo_Plateau.webp';
 const CERULEAN_CAVE_IMG = 'https://pokemath-git.github.io/images/Cerulean_Cave.webp';
+const MT_SILVER_IMG = 'https://pokemath-git.github.io/images/Mt_Silver.webp';
+const ENDING_IMG = 'https://pokemath-git.github.io/images/ending.webp';
 const POWER_PLANT_IMG = 'https://pokemath-git.github.io/images/powerplant.webp';
 const SEAFOAM_ISLANDS_IMG = 'https://pokemath-git.github.io/images/Seafoam_Islands.webp';

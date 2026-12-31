@@ -271,6 +271,26 @@ const JOHTO_CHAMPION = {
   ]
 };
 
+const RED_BOSS = {
+  id: 'red',
+  name: 'Pokémon Trainer Red',
+  isRedBoss: true,
+  specialtyType: 'champion',
+  city: 'Mt. Silver',
+  gymName: 'Mt. Silver • Snowy Summit',
+  cityImg: MT_SILVER_IMG,
+  badgeIcon: '🧢',
+  stage: 'johto_ice',
+  team: [
+    { id: 25,  name: 'Pikachu',   level: 65 },
+    { id: 196, name: 'Espeon',    level: 60 },
+    { id: 143, name: 'Snorlax',   level: 61 },
+    { id: 3,   name: 'Venusaur',  level: 62 },
+    { id: 6,   name: 'Charizard', level: 62 },
+    { id: 9,   name: 'Blastoise', level: 62 }
+  ]
+};
+
 const TYPE_BADGE_STYLES = {
   normal:   { label: 'NORMAL',   icon: '⭐', bg: '#A8A77A', border: '#6D6D4E', text: '#ffffff', gradFrom: '#6b6a4e', gradVia: '#a8a77a', gradTo: '#474633' },
   fire:     { label: 'FIRE',     icon: '🔥', bg: '#EE8130', border: '#9C531F', text: '#ffffff', gradFrom: '#7c2d12', gradVia: '#ee8130', gradTo: '#431407' },

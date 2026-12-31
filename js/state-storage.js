@@ -353,6 +353,14 @@ function migrateProfile(profile) {
   if (!Array.isArray(profile.rewards)) profile.rewards = [];
   if (typeof profile.inCeruleanCave !== 'boolean') profile.inCeruleanCave = false;
   if (typeof profile.ceruleanCaveWins !== 'number') profile.ceruleanCaveWins = 0;
+  if (typeof profile.inMtSilver !== 'boolean') profile.inMtSilver = false;
+  if (typeof profile.mtSilverWins !== 'number') profile.mtSilverWins = 0;
+  if (typeof profile.redDefeated !== 'boolean') profile.redDefeated = false;
+  if (typeof profile.dexFillMode !== 'boolean') profile.dexFillMode = false;
+  if (!Array.isArray(profile.encounteredSpecies)) profile.encounteredSpecies = [];
+  profile.caught.forEach(c => {
+    if (!profile.encounteredSpecies.includes(c.id)) profile.encounteredSpecies.push(c.id);
+  });
 }
 
 function createProfile(name, starterId = 4, range = '5') {
@@ -381,6 +389,11 @@ function createProfile(name, starterId = 4, range = '5') {
     legendaryBirdsHandled: [],
     inCeruleanCave: false,
     ceruleanCaveWins: 0,
+    inMtSilver: false,
+    mtSilverWins: 0,
+    redDefeated: false,
+    dexFillMode: false,
+    encounteredSpecies: [starter.id],
     encountersSinceShiny: 0,
     settings: {
       gradeLevel: (range === '50' || range === '100') ? 'grade2' : (range === '200' || range === '500') ? 'grade3' : (range === '1000' || range === '10000') ? 'grade4_5' : 'grade1',

@@ -27,6 +27,8 @@ function renderAll() {
     document.getElementById('header-stage-badge').textContent = state.enemy.locationName || 'LEGENDARY ENCOUNTER';
   } else if (p.inCeruleanCave) {
     document.getElementById('header-stage-badge').textContent = `Cerulean Cave (${p.ceruleanCaveWins || 0}/30)`;
+  } else if (p.inMtSilver) {
+    document.getElementById('header-stage-badge').textContent = `Mt. Silver (${p.mtSilverWins || 0}/30)`;
   } else {
     document.getElementById('header-stage-badge').textContent = stage.name;
   }

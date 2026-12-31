@@ -212,6 +212,91 @@ function wireEvents() {
     spawnWildPokemon();
   };
 
+  document.getElementById('btn-region-explore-dex').onclick = () => {
+    sfx.click();
+    const p = getActiveProfile();
+    p.inMtSilver = false;
+    p.dexFillMode = true;
+    saveData();
+    document.getElementById('modal-region-clear').classList.add('hidden');
+    setNarration('🧭 Exploring Kanto & Johto to discover unseen Pokémon for your Pokédex!', 'blue');
+    spawnWildPokemon();
+  };
+
+  document.getElementById('btn-region-climb-mtsilver').onclick = () => {
+    sfx.click();
+    const p = getActiveProfile();
+    p.inMtSilver = true;
+    p.mtSilverWins = 0;
+    p.dexFillMode = false;
+    saveData();
+    document.getElementById('modal-region-clear').classList.add('hidden');
+    setNarration('❄️ You began the steep climb up Mt. Silver! Defeat 30 mountain Pokémon to reach the summit!', 'blue');
+    spawnWildPokemon();
+  };
+
+  document.getElementById('btn-ending-continue').onclick = () => {
+    sfx.click();
+    const p = getActiveProfile();
+    p.inMtSilver = false;
+    p.dexFillMode = true;
+    saveData();
+    document.getElementById('modal-region-clear').classList.add('hidden');
+    setNarration('📖 Your post-game journey continues across Kanto & Johto! Tracking unseen Pokémon for your Pokédex!', 'emerald');
+    spawnWildPokemon();
+  };
+
+  document.getElementById('btn-ending-restart').onclick = () => {
+    sfx.click();
+    const p = getActiveProfile();
+    const keptName = p.name || 'Trainer';
+    const keptSettings = { ...(p.settings || {}) };
+    const starter = STARTERS[1];
+    const starterInst = makePokemonInstance(starter.id, starter.name, 5, '', false);
+
+    p.trainerLevel = 1;
+    p.trainerExp = 0;
+    p.caught = [starterInst];
+    p.activePokemonUid = starterInst.uid;
+    p.stageIndex = 0;
+    p.streak = 0;
+    p.recentResults = [];
+    p.battlesWon = 0;
+    p.items = { potion: 1, super_potion: 0, hyper_potion: 0, max_potion: 0 };
+    p.revives = 1;
+    p.rareCandies = 0;
+    p.pokeballs = { poke_ball: 5, great_ball: 0, ultra_ball: 0 };
+    p.selectedBall = 'poke_ball';
+    p.badges = [];
+    p.eliteFourDefeated = [];
+    p.championsDefeated = [];
+    p.rewards = [];
+    p.legendaryBirdsHandled = [];
+    p.inCeruleanCave = false;
+    p.ceruleanCaveWins = 0;
+    p.inMtSilver = false;
+    p.mtSilverWins = 0;
+    p.redDefeated = false;
+    p.dexFillMode = false;
+    p.pendingBurnedTower = false;
+    p.burnedTowerVisited = false;
+    p.roamingBeasts = [];
+    p.encounteredSpecies = [starter.id];
+    p.encountersSinceShiny = 0;
+    p.settings = keptSettings;
+
+    state.gymBattle = null;
+    state.pendingGymChallenge = null;
+    state.gymProgressStreak = 0;
+    state.gymProgressWins = 0;
+    state.burnedTowerQueue = null;
+
+    saveData();
+    document.getElementById('modal-region-clear').classList.add('hidden');
+    setNarration(`🌟 Welcome back, ${keptName}! A brand-new adventure begins in Kanto!`, 'emerald');
+    spawnWildPokemon();
+  };
+
   document.getElementById('btn-region-clear-ok').onclick = () => {
     sfx.click();
     document.getElementById('modal-region-clear').classList.add('hidden');

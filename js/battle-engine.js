@@ -146,6 +146,81 @@ function handleBurnedTowerBeastFlee(p) {
   }, 1350);
 }
 
+function openMtSilverIntroModal(p) {
+  const iconEl = document.getElementById('region-clear-icon');
+  const imgWrap = document.getElementById('region-clear-img-wrap');
+  const imgEl = document.getElementById('region-clear-img');
+  const titleEl = document.getElementById('region-clear-title');
+  const textEl = document.getElementById('region-clear-text');
+  const summaryEl = document.getElementById('region-clear-summary');
+
+  iconEl.classList.add('hidden');
+  imgWrap.classList.remove('hidden');
+  imgEl.src = MT_SILVER_IMG;
+  imgEl.alt = 'Mt. Silver Snowy Summit';
+
+  titleEl.textContent = 'THE SUMMIT OF MT. SILVER';
+  textEl.textContent =
+    'A steep, blizzard-swept trail opens up toward the freezing peak of Mt. Silver! Rumor speaks of a silent, legendary Trainer waiting at the very top. Defeat 30 fierce mountain Pokémon along the climb to reach the summit!';
+  summaryEl.classList.add('hidden');
+  summaryEl.innerHTML = '';
+
+  document.getElementById('region-clear-kanto-choices').classList.add('hidden');
+  document.getElementById('region-clear-mtsilver-choices').classList.remove('hidden');
+  document.getElementById('region-clear-ending-choices').classList.add('hidden');
+  document.getElementById('btn-region-clear-ok').classList.add('hidden');
+  document.getElementById('modal-region-clear').classList.remove('hidden');
+}
+
+function openJourneyEndingModal(p) {
+  const iconEl = document.getElementById('region-clear-icon');
+  const imgWrap = document.getElementById('region-clear-img-wrap');
+  const imgEl = document.getElementById('region-clear-img');
+  const titleEl = document.getElementById('region-clear-title');
+  const textEl = document.getElementById('region-clear-text');
+  const summaryEl = document.getElementById('region-clear-summary');
+
+  const uniqueCaught = new Set((p.caught || []).map(c => c.id)).size;
+  const totalBadges = (p.badges || []).length;
+  const totalAnswered = p.stats?.totalAnswered || 0;
+  const totalCorrect = p.stats?.totalCorrect || 0;
+  const accPct = totalAnswered > 0 ? Math.round((totalCorrect / totalAnswered) * 100) : 100;
+  const trainerLv = p.trainerLevel || 1;
+  const trainerName = p.name || 'Trainer';
+
+  iconEl.classList.add('hidden');
+  imgWrap.classList.remove('hidden');
+  imgEl.src = ENDING_IMG;
+  imgEl.alt = 'Pokémon Journey Ending';
+
+  titleEl.textContent = 'LEGEND OF MT. SILVER!';
+  textEl.textContent =
+    `Standing atop the snowy peak of Mt. Silver, ${trainerName} defeated Pokémon Trainer Red! From your very first math battle in Kanto to conquering Johto and the summit's greatest challenge, your determination and brainpower shone through every step of the way.`;
+
+  summaryEl.innerHTML = `
+    <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-700 mb-1">✨ Journey Highlights</div>
+    <div>🏅 <b>Trainer Level:</b> Lv.${trainerLv} • <b>Badges Earned:</b> ${totalBadges}/16</div>
+    <div>📖 <b>Pokédex Progress:</b> ${uniqueCaught} / ${TOTAL_DEX_SPECIES} species discovered</div>
+    <div>🧮 <b>Math Mastery:</b> ${totalCorrect} problems solved (${accPct}% accuracy)</div>
+    <div class="text-xs text-slate-600 pt-1">Continue exploring Kanto &amp; Johto to encounter unseen Pokémon and complete your Pokédex, or start a brand-new adventure!</div>
+  `;
+  summaryEl.classList.remove('hidden');
+
+  document.getElementById('region-clear-kanto-choices').classList.add('hidden');
+  document.getElementById('region-clear-mtsilver-choices').classList.add('hidden');
+  document.getElementById('region-clear-ending-choices').classList.remove('hidden');
+  document.getElementById('btn-region-clear-ok').classList.add('hidden');
+  document.getElementById('modal-region-clear').classList.remove('hidden');
+}
+
+function recordEncounteredSpecies(p, speciesId) {
+  if (!p || !speciesId) return;
+  if (!Array.isArray(p.encounteredSpecies)) p.encounteredSpecies = [];
+  if (!p.encounteredSpecies.includes(speciesId)) {
+    p.encounteredSpecies.push(speciesId);
+  }
+}
+
 function setNarration(msg, tone = 'normal') {
   const el = document.getElementById('narration-text');
   el.textContent = msg;
@@ -427,7 +502,7 @@ function submitAnswer(chosenVal, chosenMoveName = null) {
 
       saveData();
 
-      if (!state.gymBattle && !p.inCeruleanCave && !state.enemy.isMewtwo && !state.pendingGymChallenge && !state.mistakeOnCurrent && state.gymProgressStreak >= 20) {
+      if (!state.gymBattle && !p.inCeruleanCave && !p.inMtSilver && !p.dexFillMode && !state.enemy.isMewtwo && !state.pendingGymChallenge && !state.mistakeOnCurrent && state.gymProgressStreak >= 20) {
         state.pendingGymChallenge = { reason: '20x Streak!' };
       }
 
@@ -693,7 +768,10 @@ function openGymApproachModal(p, challengerOverride = null) {
   const leaderOverlapPx = team.length >= 6 ? -18 : -16;
 
   const createMonNode = (mon, zLayer) => {
-    const meta = POKEMON_LINEUP_META[mon.id] || { height: 74 };
+    const redHeights = { 25: 54, 196: 70, 143: 112, 3: 102, 6: 106, 9: 98 };
+    const meta = nextChallenger.isRedBoss
+      ? { height: redHeights[mon.id] || 84, flying: mon.id === 6 }
+      : (POKEMON_LINEUP_META[mon.id] || { height: 74 });
     const wrap = document.createElement('div');
     wrap.style.zIndex = String(zLayer);
     wrap.style.marginLeft = `${monOverlapPx}px`;
@@ -736,8 +814,9 @@ function openGymApproachModal(p, challengerOverride = null) {
     lineupEl.appendChild(createMonNode(mon, 20 - idx));
   });
 
-  document.getElementById('gym-approach-msg').textContent =
-    `Are you ready to battle ${nextChallenger.name}?`;
+  document.getElementById('gym-approach-msg').textContent = nextChallenger.isRedBoss
+    ? '... ... ...! Pokémon Trainer Red stands silently at the summit of Mt. Silver! Are you ready for the ultimate battle?'
+    : `Are you ready to battle ${nextChallenger.name}?`;
 
   document.getElementById('modal-gym-approach').classList.remove('hidden');
 }
@@ -874,11 +953,13 @@ function startNextGymLeader(p, challengerOverride = null) {
   state.enemy = { id: first.id, name: first.name, level: first.level, hp: 100, maxHp: 100, isShiny: false };
   sfx.levelUp();
   const total = nextChallenger.team.length;
-  const titleMsg = nextChallenger.isChampion
-    ? `🏆 ${nextChallenger.name} of the ${nextChallenger.region} Region challenges you! (1/${total}: ${first.name})`
-    : nextChallenger.isEliteFour
-      ? `⚔️ Elite Four ${nextChallenger.name} challenges you! (1/${total}: ${first.name})`
-      : `🏆 Gym Leader ${nextChallenger.name} challenges you! (1/${total}: ${first.name})`;
+  const titleMsg = nextChallenger.isRedBoss
+    ? `🧢 ...! Pokémon Trainer Red challenges you at the summit of Mt. Silver! (1/${total}: ${first.name})`
+    : nextChallenger.isChampion
+      ? `🏆 ${nextChallenger.name} of the ${nextChallenger.region} Region challenges you! (1/${total}: ${first.name})`
+      : nextChallenger.isEliteFour
+        ? `⚔️ Elite Four ${nextChallenger.name} challenges you! (1/${total}: ${first.name})`
+        : `🏆 Gym Leader ${nextChallenger.name} challenges you! (1/${total}: ${first.name})`;
   setNarration(titleMsg, 'blue');
   renderAll();
   nextQuestion();
@@ -906,6 +987,19 @@ function handleGymPokemonDefeated(p) {
     state.gymProgressWins = 0;
     sfx.catchFanfare();
 
+    if (leader.isRedBoss) {
+      p.inMtSilver = false;
+      p.mtSilverWins = 0;
+      p.redDefeated = true;
+      p.revives = (p.revives || 0) + 5;
+      p.pokeballs.ultra_ball = (p.pokeballs.ultra_ball || 0) + 3;
+      showRewardDropBanner('+5 Revives • +3 Ultra Balls');
+      saveData();
+      setNarration(`🧢 You defeated Pokémon Trainer Red atop Mt. Silver!`, 'emerald');
+      openJourneyEndingModal(p);
+      return;
+    }
+
     if (leader.isChampion) {
       if (!Array.isArray(p.championsDefeated)) p.championsDefeated = [];
       if (!p.championsDefeated.includes(leader.id)) {
@@ -915,6 +1009,11 @@ function handleGymPokemonDefeated(p) {
       p.revives = (p.revives || 0) + 4;
       p.pokeballs.ultra_ball = (p.pokeballs.ultra_ball || 0) + 1;
       showRewardDropBanner('+4 Revives • +1 Ultra Ball');
+
+      document.getElementById('region-clear-icon').classList.remove('hidden');
+      document.getElementById('region-clear-img-wrap').classList.add('hidden');
+      document.getElementById('region-clear-summary').classList.add('hidden');
+      document.getElementById('region-clear-ending-choices').classList.add('hidden');
 
       if (leader.region === 'Kanto') {
         if (!Array.isArray(p.rewards)) p.rewards = [];
@@ -927,17 +1026,14 @@ function handleGymPokemonDefeated(p) {
         document.getElementById('region-clear-text').textContent =
           'You earned the Kanto Ribbon, +4 Revives, and +1 Ultra Ball! The guard blocking Cerulean Cave steps aside. Do you venture forward?';
         document.getElementById('region-clear-kanto-choices').classList.remove('hidden');
+        document.getElementById('region-clear-mtsilver-choices').classList.add('hidden');
         document.getElementById('btn-region-clear-ok').classList.add('hidden');
+        document.getElementById('modal-region-clear').classList.remove('hidden');
       } else {
         saveData();
-        setNarration(`🏆 You defeated ${leader.name}, became Champion, and earned +4 Revives and +1 Ultra Ball!`, 'emerald');
-        document.getElementById('region-clear-title').textContent = `${leader.region.toUpperCase()} CHAMPION DEFEATED!`;
-        document.getElementById('region-clear-text').textContent =
-          `Congratulations, Champion ${p.name}! You conquered the ${leader.region} Pokémon League and earned +4 Revives and +1 Ultra Ball!`;
-        document.getElementById('region-clear-kanto-choices').classList.add('hidden');
-        document.getElementById('btn-region-clear-ok').classList.remove('hidden');
+        setNarration(`🏆 You defeated ${leader.name}, became Champion, and unlocked the path to Mt. Silver!`, 'emerald');
+        openMtSilverIntroModal(p);
       }
-      document.getElementById('modal-region-clear').classList.remove('hidden');
       return;
     }
 
@@ -1234,6 +1330,10 @@ function throwPokeBall() {
 
   if (p.inCeruleanCave) {
           p.ceruleanCaveWins = (p.ceruleanCaveWins || 0) + 1;
+        } else if (p.inMtSilver) {
+          p.mtSilverWins = (p.mtSilverWins || 0) + 1;
+        } else if (p.dexFillMode) {
+          p.stageIndex = (p.stageIndex + 1) % STAGES.length;
         } else {
           state.gymProgressWins++;
           p.stageIndex = (p.stageIndex + 1) % STAGES.length;
@@ -1250,6 +1350,8 @@ function throwPokeBall() {
           state.busy = false;
           if (p.inCeruleanCave && p.ceruleanCaveWins >= 30) {
             openGymApproachModal(p, MEWTWO_BOSS);
+          } else if (p.inMtSilver && p.mtSilverWins >= 30) {
+            openGymApproachModal(p, RED_BOSS);
           } else if (state.pendingGymChallenge) {
             openGymApproachModal(p);
           } else {
@@ -1298,6 +1400,10 @@ function throwPokeBall() {
       catchDrops.push('+1 Ultra Ball');
     } else if (p.inCeruleanCave) {
       p.ceruleanCaveWins = (p.ceruleanCaveWins || 0) + 1;
+    } else if (p.inMtSilver) {
+      p.mtSilverWins = (p.mtSilverWins || 0) + 1;
+    } else if (p.dexFillMode) {
+      p.stageIndex = (p.stageIndex + 1) % STAGES.length;
     } else {
       state.gymProgressWins++;
       p.stageIndex = (p.stageIndex + 1) % STAGES.length;
@@ -1322,6 +1428,8 @@ function throwPokeBall() {
         spawnWildPokemon();
       } else if (p.inCeruleanCave && p.ceruleanCaveWins >= 30) {
         openGymApproachModal(p, MEWTWO_BOSS);
+      } else if (p.inMtSilver && p.mtSilverWins >= 30) {
+        openGymApproachModal(p, RED_BOSS);
       } else if (state.pendingGymChallenge) {
         openGymApproachModal(p);
       } else {
@@ -1376,6 +1484,24 @@ function skipCatch() {
     return;
   }
 
+  if (p.inMtSilver) {
+    p.mtSilverWins = (p.mtSilverWins || 0) + 1;
+    saveData();
+    if (p.mtSilverWins >= 30) {
+      openGymApproachModal(p, RED_BOSS);
+    } else {
+      spawnWildPokemon();
+    }
+    return;
+  }
+
+  if (p.dexFillMode) {
+    p.stageIndex = (p.stageIndex + 1) % STAGES.length;
+    saveData();
+    spawnWildPokemon();
+    return;
+  }
+
   state.gymProgressWins++;
   p.stageIndex = (p.stageIndex + 1) % STAGES.length;
   if (!state.pendingGymChallenge && state.gymProgressWins >= 20) {
@@ -1420,12 +1546,77 @@ function spawnWildPokemon() {
     const pick = CERULEAN_CAVE_POOL[randInt(0, CERULEAN_CAVE_POOL.length - 1)];
     const lv = randInt(55, 67);
     const isShiny = rollShiny(p);
+    recordEncounteredSpecies(p, pick.id);
+    saveData();
     state.enemy = { id: pick.id, name: pick.name, level: lv, hp: 100, maxHp: 100, isShiny };
     setNarration(
       isShiny
         ? `✨ A wild SHINY ${pick.name} (Lv.${lv}) appeared in Cerulean Cave! (${p.ceruleanCaveWins || 0}/30)`
         : `Wild ${pick.name} (Lv.${lv}) appeared in Cerulean Cave! (${p.ceruleanCaveWins || 0}/30)`,
       isShiny ? 'blue' : 'normal'
+    );
+    renderAll();
+    if (isShiny) triggerShinyBurst('enemy');
+    nextQuestion();
+    return;
+  }
+
+  if (p.inMtSilver) {
+    const silverStageIdx = STAGES.findIndex(s => s.id === 'johto_ice');
+    if (silverStageIdx >= 0) p.stageIndex = silverStageIdx;
+    const pick = MT_SILVER_POOL[randInt(0, MT_SILVER_POOL.length - 1)];
+    const lv = randInt(48, 58);
+    const isShiny = rollShiny(p);
+    recordEncounteredSpecies(p, pick.id);
+    saveData();
+    state.enemy = { id: pick.id, name: pick.name, level: lv, hp: 100, maxHp: 100, isShiny };
+    setNarration(
+      isShiny
+        ? `✨ A wild SHINY ${pick.name} (Lv.${lv}) appeared on Mt. Silver! (${p.mtSilverWins || 0}/30)`
+        : `❄️ Wild ${pick.name} (Lv.${lv}) appeared on Mt. Silver! (${p.mtSilverWins || 0}/30)`,
+      isShiny ? 'blue' : 'normal'
+    );
+    renderAll();
+    if (isShiny) triggerShinyBurst('enemy');
+    nextQuestion();
+    return;
+  }
+
+  if (p.dexFillMode) {
+    const seenSet = new Set([...(p.encounteredSpecies || []), ...(p.caught || []).map(c => c.id)]);
+    const allWildEntries = [];
+    STAGES.forEach((st, idx) => {
+      const stPool = WILD_POOL[st.id] || [];
+      stPool.forEach(mon => allWildEntries.push({ ...mon, stageIdx: idx }));
+    });
+    CERULEAN_CAVE_POOL.forEach(mon => {
+      const cIdx = STAGES.findIndex(s => s.id === 'cave');
+      allWildEntries.push({ ...mon, stageIdx: cIdx >= 0 ? cIdx : 0 });
+    });
+    MT_SILVER_POOL.forEach(mon => {
+      const mIdx = STAGES.findIndex(s => s.id === 'johto_ice');
+      allWildEntries.push({ ...mon, stageIdx: mIdx >= 0 ? mIdx : 0 });
+    });
+
+    const unseenEntries = allWildEntries.filter(e => !seenSet.has(e.id));
+    const candidateList = unseenEntries.length > 0 ? unseenEntries : allWildEntries;
+    const chosen = candidateList[randInt(0, candidateList.length - 1)];
+    p.stageIndex = chosen.stageIdx;
+
+    const trainerLv = p.trainerLevel || 1;
+    const lv = Math.max(2, trainerLv + 5);
+    const isShiny = rollShiny(p);
+    const isFirstSighting = !seenSet.has(chosen.id);
+    recordEncounteredSpecies(p, chosen.id);
+    saveData();
+
+    state.enemy = { id: chosen.id, name: chosen.name, level: lv, hp: 100, maxHp: 100, isShiny };
+    const dexTag = isFirstSighting ? '🆕 New Pokédex Discovery! ' : '';
+    setNarration(
+      isShiny
+        ? `✨ ${dexTag}A wild SHINY ${chosen.name} (Lv.${lv}) appeared across Kanto & Johto!`
+        : `${dexTag}Wild ${chosen.name} (Lv.${lv}) appeared! Solve to attack!`,
+      isFirstSighting || isShiny ? 'blue' : 'normal'
     );
     renderAll();
     if (isShiny) triggerShinyBurst('enemy');
@@ -1447,6 +1638,8 @@ function spawnWildPokemon() {
   const trainerLv = p.trainerLevel || 1;
   const lv = Math.max(2, trainerLv + 5);
   const isShiny = rollShiny(p);
+  recordEncounteredSpecies(p, pick.id);
+  saveData();
 
   state.enemy = { id: pick.id, name: pick.name, level: lv, hp: 100, maxHp: 100, isShiny };
   setNarration(
