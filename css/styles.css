@@ -332,30 +332,91 @@ body {
   line-height: 1;
 }
 
-/* Base-10 Blocks Styling */
+/* Base-10 Blocks Styling (1,000s Cubes, 100s Flats, 10s Rods, 1s Cubes) */
+.b10-thousand {
+  width: 30px;
+  height: 30px;
+  border-radius: 5px;
+  background: linear-gradient(135deg, #c084fc 0%, #7e22ce 100%);
+  border: 1.5px solid #e9d5ff;
+  box-shadow: 2px -2px 0 #581c87, 3px -3px 0 #d8b4fe;
+  flex-shrink: 0;
+}
+
+.b10-thousand-yellow {
+  width: 30px;
+  height: 30px;
+  border-radius: 5px;
+  background: linear-gradient(135deg, #fde047 0%, #ca8a04 100%);
+  border: 1.5px solid #fef9c3;
+  box-shadow: 2px -2px 0 #854d0e, 3px -3px 0 #fef08a;
+  flex-shrink: 0;
+}
+
+.b10-flat {
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  background-color: #059669;
+  background-image:
+    linear-gradient(to right, rgba(209, 250, 229, 0.35) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(209, 250, 229, 0.35) 1px, transparent 1px);
+  background-size: 6.4px 6.4px;
+  border: 1.5px solid #6ee7b7;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.35);
+  flex-shrink: 0;
+}
+
+.b10-flat-yellow {
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  background-color: #d97706;
+  background-image:
+    linear-gradient(to right, rgba(254, 249, 195, 0.4) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(254, 249, 195, 0.4) 1px, transparent 1px);
+  background-size: 6.4px 6.4px;
+  border: 1.5px solid #fde047;
+  box-shadow: 0 0 8px rgba(234, 179, 8, 0.35);
+  flex-shrink: 0;
+}
+
 .b10-rod {
-  width: 11px;
-  height: 52px;
+  width: 8px;
+  height: 36px;
   border-radius: 999px;
   background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
   border: 1.5px solid #bae6fd;
-  box-shadow: 0 0 8px rgba(56, 189, 248, 0.4);
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.35);
+  flex-shrink: 0;
+}
+
+.b10-rod-yellow {
+  width: 8px;
+  height: 36px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fde047 0%, #eab308 100%);
+  border: 1.5px solid #fef9c3;
+  box-shadow: 0 0 6px rgba(234, 179, 8, 0.35);
+  flex-shrink: 0;
 }
 
 .b10-cube {
-  width: 13px;
-  height: 13px;
-  border-radius: 3.5px;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
   background: linear-gradient(180deg, #7dd3fc 0%, #0ea5e9 100%);
   border: 1px solid #e0f2fe;
+  flex-shrink: 0;
 }
 
 .b10-cube-yellow {
-  width: 14px;
-  height: 14px;
-  border-radius: 3.5px;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
   background: linear-gradient(180deg, #fde047 0%, #eab308 100%);
   border: 1px solid #fef9c3;
+  flex-shrink: 0;
 }
 
 /* Number line SVG hop draw animation */
