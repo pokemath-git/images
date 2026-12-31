@@ -23,47 +23,21 @@ function getRankMetaForTier(gradeId, range) {
   };
 }
 
-function speakRankUpMessage(text) {
-  if (!('speechSynthesis' in window)) return;
-  try {
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.rate = 0.98;
-    utter.pitch = 1.08;
-    window.speechSynthesis.speak(utter);
-  } catch (e) {}
-}
-
 function openTrainerRankUpModal({ playerName, prevGradeId, prevRange, nextGradeId, nextRange }) {
-  const prevRank = getRankMetaForTier(prevGradeId, prevRange);
   const nextRank = getRankMetaForTier(nextGradeId, nextRange);
   const trainerName = (playerName || 'Trainer').trim();
 
   document.getElementById('rankup-emblem-icon').textContent = nextRank.icon;
+  document.getElementById('rankup-badge-icon').textContent = nextRank.icon;
   document.getElementById('rankup-praise-line').textContent = `Way to go, ${trainerName}!`;
   document.getElementById('rankup-title').textContent = `${nextRank.name}!`;
-  document.getElementById('rankup-prev-badge').textContent = `${prevRank.icon} ${prevRank.name}`;
-  document.getElementById('rankup-next-badge').textContent = `${nextRank.icon} ${nextRank.name}`;
   document.getElementById('rankup-subtitle').textContent = nextRank.headline;
   document.getElementById('rankup-unlocked-text').textContent = nextRank.unlocked;
-
-  const speechScript = `New Trainer Rank! Way to go, ${trainerName}! ${nextRank.name}! ${nextRank.headline} Unlocked: ${nextRank.unlocked}`;
-
-  const readBtn = document.getElementById('btn-rankup-read');
-  if (readBtn) {
-    readBtn.onclick = () => {
-      sfx.click();
-      speakRankUpMessage(speechScript);
-    };
-  }
 
   const battleBtn = document.getElementById('btn-rankup-battle');
   if (battleBtn) {
     battleBtn.onclick = () => {
       sfx.click();
-      if ('speechSynthesis' in window) {
-        try { window.speechSynthesis.cancel(); } catch (e) {}
-      }
       document.getElementById('modal-rank-up').classList.add('hidden');
       const pending = state.pendingRankUpCallback;
       state.pendingRankUpCallback = null;
