@@ -514,21 +514,21 @@ body {
   color: #18181b;
   paint-order: stroke fill;
   -webkit-text-stroke: 4px #ffffff;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.22);
+  text-shadow: none;
 }
 
 .rank-up-outline-md {
   color: #18181b;
   paint-order: stroke fill;
   -webkit-text-stroke: 6px #ffffff;
-  text-shadow: 0 3px 6px rgba(0, 0, 0, 0.25);
+  text-shadow: none;
 }
 
 .rank-up-outline-lg {
   color: #18181b;
   paint-order: stroke fill;
   -webkit-text-stroke: 9px #ffffff;
-  text-shadow: 0 4px 10px rgba(0, 0, 0, 0.28);
+  text-shadow: none;
 }
 
 @media (min-width: 640px) {
