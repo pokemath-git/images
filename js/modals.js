@@ -24,13 +24,25 @@ function getRankMetaForTier(gradeId, range) {
 }
 
 function openTrainerRankUpModal({ playerName, prevGradeId, prevRange, nextGradeId, nextRange }) {
+  const prevRank = getRankMetaForTier(prevGradeId, prevRange);
   const nextRank = getRankMetaForTier(nextGradeId, nextRange);
-  const trainerName = (playerName || 'Trainer').trim();
+  const trainerName = (playerName || 'Trainer').trim().toUpperCase();
 
-  document.getElementById('rankup-emblem-icon').textContent = nextRank.icon;
-  document.getElementById('rankup-badge-icon').textContent = nextRank.icon;
-  document.getElementById('rankup-praise-line').textContent = `Way to go, ${trainerName}!`;
-  document.getElementById('rankup-title').textContent = `${nextRank.name}!`;
+  const emblemEl = document.getElementById('rankup-emblem-icon');
+  if (emblemEl) emblemEl.textContent = nextRank.icon;
+
+  const prevIconEl = document.getElementById('rankup-prev-icon');
+  if (prevIconEl) prevIconEl.textContent = prevRank.icon;
+  const prevNameEl = document.getElementById('rankup-prev-name');
+  if (prevNameEl) prevNameEl.textContent = prevRank.name;
+
+  const badgeIconEl = document.getElementById('rankup-badge-icon');
+  if (badgeIconEl) badgeIconEl.textContent = nextRank.icon;
+  const nextNameEl = document.getElementById('rankup-next-name');
+  if (nextNameEl) nextNameEl.textContent = nextRank.name;
+
+  document.getElementById('rankup-praise-line').textContent = `WAY TO GO, ${trainerName}!`;
+  document.getElementById('rankup-title').textContent = `${nextRank.name.toUpperCase()}!`;
   document.getElementById('rankup-subtitle').textContent = nextRank.headline;
   document.getElementById('rankup-unlocked-text').textContent = nextRank.unlocked;
 
